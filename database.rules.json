@@ -74,6 +74,26 @@
           }
         }
       }
+    },
+    "population": {
+      ".read": "query.orderByChild === 'at' && query.limitToLast > 0 && query.limitToLast <= 100",
+      ".indexOn": [
+        "at"
+      ],
+      "$uid": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && (!newData.exists() || ((!data.exists() || newData.child('at').val() >= data.child('at').val() + 1000) && (newData.child('mode').val() === 'solo' || (newData.child('mode').val() === 'online' && root.child('membership').child(auth.uid).child('at').val() >= now - 45000))))",
+        ".validate": "newData.hasChildren(['mode','at'])",
+        "mode": {
+          ".validate": "newData.val() === 'online' || newData.val() === 'solo'"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() >= now - 5000 && newData.val() <= now + 1000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
+

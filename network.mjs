@@ -1,16 +1,17 @@
-import {isRoomId} from './room-model.mjs?v=20261229r11';
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r11';
+import {isRoomId} from './room-model.mjs?v=20261229r12';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r12';
+import {Attendance} from './population.mjs?v=20261229r12';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export class StationNetwork {
- constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;}
+ constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;this.attendance=new Attendance(this);}
  async start(profile){
   if(!FIREBASE_CONFIG?.projectId||!FIREBASE_CONFIG?.databaseURL)throw Error('オンライン設定が未公開です。下見モードをご利用ください。');
   const [app,auth,db]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-database.js')]);
   this.dbm=db;const a=app.getApps().length?app.getApp():app.initializeApp(FIREBASE_CONFIG);this.db=db.getDatabase(a);
   const au=auth.getAuth(a);await auth.setPersistence(au,auth.inMemoryPersistence);const cred=await auth.signInAnonymously(au);this.auth=au;this.authm=auth;this.uid=cred.user.uid;this.profile=profile;
-  this.offConnected=db.onValue(db.ref(this.db,'.info/connected'),s=>{this.connected=s.val()===true;if(!this.connected)this.registered=false;this.cb.connection(this.connected);if(this.connected&&this.room&&!this.busy)this.reconnect().catch(e=>this.cb.error(e));});
+  this.offConnected=db.onValue(db.ref(this.db,'.info/connected'),s=>{this.connected=s.val()===true;if(!this.connected){this.registered=false;this.attendance.disconnected();}this.cb.connection(this.connected);if(this.connected&&this.attendance.mode==='solo')this.attendance.renew(true).catch(()=>{});if(this.connected&&this.room&&!this.busy)this.reconnect().catch(e=>this.cb.error(e));});
   this.offOffset=db.onValue(db.ref(this.db,'.info/serverTimeOffset'),s=>this.offset=Number(s.val())||0);
-  this.heartbeat=setInterval(()=>this.renew().catch(e=>this.cb.error(e)),12000);
+  this.heartbeat=setInterval(()=>{this.renew().catch(e=>this.cb.error(e));if(this.attendance.mode==='solo'||this.registered)this.attendance.renew().catch(()=>{});},12000);
   this.visibility=()=>{if(!document.hidden&&this.connected&&this.room&&!this.busy)this.reconnect().catch(e=>this.cb.error(e));};
   document.addEventListener('visibilitychange',this.visibility);
   this.motion=setInterval(()=>{if(this.dirty)this.publish().catch(e=>this.cb.error(e))},260);
@@ -38,12 +39,13 @@ export class StationNetwork {
    this.room=room;this.pos={...pos};this.dirty=false;
    await this.register(room);await this.dbm.set(this.ref(this.membershipPath()),{room,at:this.stamp()});
    await this.writePresence(room);
-   this.registered=true;this.watch(room,true);return true
+   this.registered=true;this.watch(room,true);if(this.attendance.mode==='online')this.attendance.renew().catch(()=>{});return true
   }catch(e){this.registered=false;this.stopListeners();if(this.connected)await Promise.allSettled([this.dbm.remove(this.ref(this.memberPath(room))),this.dbm.remove(this.ref(this.messagePath(room))),this.dbm.remove(this.ref(this.membershipPath()))]);this.room=null;throw e}
   finally{this.busy=false}
  }
  watch(room,fresh=false){this.stopListeners();const db=this.dbm,generation=this.watchGeneration;if(fresh||!this.seen){this.joinAt=this.now();this.seen=new Map()}this.subs.push(db.onValue(db.query(this.ref('rooms/'+room+'/people'),db.orderByChild('at'),db.limitToLast(100)),s=>{if(this.room===room&&!this.closed&&generation===this.watchGeneration)this.cb.people(s.val()||{})},e=>this.cb.error(e)));this.subs.push(db.onValue(db.query(this.ref('rooms/'+room+'/messages'),db.orderByChild('at'),db.limitToLast(100)),s=>{if(this.room!==room||this.closed||generation!==this.watchGeneration)return;const rows=Object.entries(s.val()||{}).sort((a,b)=>a[1].at-b[1].at);for(const [uid,m] of rows){if(uid===this.uid||typeof m.at!=='number'||m.at<this.joinAt-1000||this.seen.get(uid)>=m.at)continue;this.seen.set(uid,m.at);this.cb.message(uid,m)}},e=>this.cb.error(e)))}
- async reconnect(){if(!this.connected||!this.room||this.busy||this.closed)return;this.busy=true;this.registered=false;const room=this.room;try{await this.register(room);await this.dbm.set(this.ref(this.membershipPath()),{room,at:this.stamp()});await this.writePresence(room);this.registered=true;this.watch(room)}finally{this.busy=false}}
+ async reconnect(){if(!this.connected||!this.room||this.busy||this.closed)return;this.busy=true;this.registered=false;const room=this.room;try{await this.register(room);await this.dbm.set(this.ref(this.membershipPath()),{room,at:this.stamp()});await this.writePresence(room);this.registered=true;this.watch(room);if(this.attendance.mode==='online')this.attendance.renew(true).catch(()=>{});}finally{this.busy=false}}
  async send(text){if(this.closed||this.busy||!this.registered||!this.room||!this.connected)throw Error('接続を確認してください。');const room=this.room;const payload={name:this.profile.name,text,at:this.stamp()};await this.dbm.set(this.ref(this.messagePath(room)),payload);if(!this.closed&&this.room===room)this.cb.message(this.uid,{...payload,at:this.now()})}
- async close(){this.closed=true;this.registered=false;clearInterval(this.heartbeat);clearInterval(this.motion);document.removeEventListener('visibilitychange',this.visibility);this.stopListeners();if(this.positionWrite&&this.connected)await this.positionWrite.catch(()=>{});if(this.room&&this.connected)await this.cleanup(this.room).catch(()=>{});this.offConnected?.();this.offOffset?.();if(this.auth)await this.authm.signOut(this.auth).catch(()=>{});this.room=null;}
+ async close(){this.closed=true;this.registered=false;clearInterval(this.heartbeat);clearInterval(this.motion);document.removeEventListener('visibilitychange',this.visibility);this.stopListeners();if(this.attendance.mode)await this.attendance.close();if(this.positionWrite&&this.connected)await this.positionWrite.catch(()=>{});if(this.room&&this.connected)await this.cleanup(this.room).catch(()=>{});this.offConnected?.();this.offOffset?.();if(this.auth)await this.authm.signOut(this.auth).catch(()=>{});this.room=null;}
 }
+

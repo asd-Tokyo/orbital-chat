@@ -1,5 +1,5 @@
 // Shared chooser commitment; numeric ID only, never nickname or identity.
-import {AVATARS} from './avatars.mjs?v=20261229r14';
+import {AVATARS} from './avatars.mjs?v=20261229r15';
 export const CHOICE_KEY='orbital-avatar-choice';
 export function avatarId(value){
  if(typeof value==='string' && !/^(0|[1-9]\d*)$/.test(value))return null;
@@ -29,7 +29,7 @@ export function entryRoute(search='',storage){
  let previous=null,ready=false;try{previous=avatarId(storage?.getItem(CHOICE_KEY));ready=storage?.getItem(ENTRY_KEY)==='1'||storage?.getItem(PREVIOUS_ENTRY_KEY)==='1'}catch{}
  if(ready&&previous!==null)return {ready:true,id:previous};
  const id=requested??previous;
- return {ready:false,href:'./gallery.html?v=20261229r14'+(id===null?'':'&avatar='+id)}
+ return {ready:false,href:'./gallery.html?v=20261229r15'+(id===null?'':'&avatar='+id)}
 }
 
 

@@ -1,10 +1,11 @@
-import {isRoomId} from './room-model.mjs?v=20261229r14';
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r14';
-import {Attendance} from './population.mjs?v=20261229r14';
-import {RoomHistory,messageId,within} from './room-history.mjs?v=20261229r14';
+import {isRoomId} from './room-model.mjs?v=20261229r15';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r15';
+import {Attendance} from './population.mjs?v=20261229r15';
+import {RoomHistory,messageId,within} from './room-history.mjs?v=20261229r15';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export class StationNetwork {
- constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;this.attendance=new Attendance(this);this.history=new RoomHistory(this);}
+ constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;this.attendance=new Attendance(this);this.history=new RoomHistory(this);this.historyState={stage:'idle',detail:''};this.ownCanonical=null;this.lastCanonAt=null;}
+ historyReport(stage,error=null){const detail=error?String(error.code||error.message||error).slice(0,120):'';this.historyState={stage,detail};if(error)console.warn('[ORBITAL history]',stage,detail);this.cb.historyStatus?.(this.historyState)}
  async start(profile){
   if(!FIREBASE_CONFIG?.projectId||!FIREBASE_CONFIG?.databaseURL)throw Error('オンライン設定が未公開です。下見モードをご利用ください。');
   const [app,auth,db]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-database.js')]);
@@ -40,13 +41,35 @@ export class StationNetwork {
    this.room=room;this.pos={...pos};this.dirty=false;
    await this.register(room);await this.dbm.set(this.ref(this.membershipPath()),{room,at:this.stamp()});
    await this.writePresence(room);
-   this.registered=true;this.watch(room,true);const generation=this.watchGeneration;try{const rows=await this.history.load(room);if(this.room===room&&!this.closed&&generation===this.watchGeneration)this.cb.history?.(room,rows)}catch{/* Older rules or unavailable history do not block entry. */}if(this.attendance.mode==='online')this.attendance.renew().then(()=>this.cb.population?.()).catch(()=>{});return true
+   this.registered=true;this.watch(room,true);const generation=this.watchGeneration;try{this.historyReport('load');const rows=await this.history.load(room);if(this.room===room&&!this.closed&&generation===this.watchGeneration){this.cb.history?.(room,rows);this.historyReport('loaded:'+rows.length)}}catch(e){this.historyReport('load-failed',e)}if(this.attendance.mode==='online')this.attendance.renew().then(()=>this.cb.population?.()).catch(()=>{});return true
   }catch(e){this.registered=false;this.stopListeners();if(this.connected)await Promise.allSettled([this.dbm.remove(this.ref(this.memberPath(room))),this.dbm.remove(this.ref(this.messagePath(room))),this.dbm.remove(this.ref(this.membershipPath()))]);this.room=null;throw e}
   finally{this.busy=false}
  }
- watch(room,fresh=false){this.stopListeners();const db=this.dbm,generation=this.watchGeneration;if(fresh||!this.seen){this.joinAt=this.now();this.seen=new Map()}this.subs.push(db.onValue(db.query(this.ref('rooms/'+room+'/people'),db.orderByChild('at'),db.limitToLast(100)),s=>{if(this.room===room&&!this.closed&&generation===this.watchGeneration)this.cb.people(s.val()||{})},e=>this.cb.error(e)));this.subs.push(db.onValue(db.query(this.ref('rooms/'+room+'/messages'),db.orderByChild('at'),db.limitToLast(100)),s=>{if(this.room!==room||this.closed||generation!==this.watchGeneration)return;const rows=Object.entries(s.val()||{}).sort((a,b)=>a[1].at-b[1].at);for(const [uid,m] of rows){if(uid===this.uid||typeof m.at!=='number'||m.at<this.joinAt-1000||this.seen.get(uid)>=m.at)continue;this.seen.set(uid,m.at);this.cb.message(uid,{...m,id:messageId(uid,m.at)})}},e=>this.cb.error(e)))}
+ watch(room,fresh=false){this.stopListeners();const db=this.dbm,generation=this.watchGeneration;if(fresh||!this.seen){this.joinAt=this.now();this.seen=new Map();this.ownCanonical=null}this.subs.push(db.onValue(db.query(this.ref('rooms/'+room+'/people'),db.orderByChild('at'),db.limitToLast(100)),s=>{if(this.room===room&&!this.closed&&generation===this.watchGeneration)this.cb.people(s.val()||{})},e=>this.cb.error(e)));this.subs.push(db.onValue(db.query(this.ref('rooms/'+room+'/messages'),db.orderByChild('at'),db.limitToLast(100)),s=>{if(this.room!==room||this.closed||generation!==this.watchGeneration)return;const rows=Object.entries(s.val()||{}).sort((a,b)=>a[1].at-b[1].at);for(const [uid,m] of rows){if(uid===this.uid){if(Number.isFinite(m?.at))this.ownCanonical={room,m};continue}if(typeof m.at!=='number'||m.at<this.joinAt-1000||this.seen.get(uid)>=m.at)continue;this.seen.set(uid,m.at);this.cb.message(uid,{...m,id:messageId(uid,m.at)})}},e=>this.cb.error(e)))}
  async reconnect(){if(!this.connected||!this.room||this.busy||this.closed)return;this.busy=true;this.registered=false;const room=this.room;try{await this.register(room);await this.dbm.set(this.ref(this.membershipPath()),{room,at:this.stamp()});await this.writePresence(room);this.registered=true;this.watch(room);if(this.attendance.mode==='online')this.attendance.renew(true).then(()=>this.cb.population?.()).catch(()=>{});}finally{this.busy=false}}
- async send(text){if(this.closed||this.busy||!this.registered||!this.room||!this.connected)throw Error('接続を確認してください。');const room=this.room;const payload={name:this.profile.name,text,at:this.stamp()};await this.dbm.set(this.ref(this.messagePath(room)),payload);let canonical=null;try{const v=(await within(this.dbm.get(this.ref(this.messagePath(room))),1000)).val();if(v?.name===payload.name&&v.text===text&&Number.isFinite(v.at))canonical=v}catch{/* v13 rules may deny direct own-record read. */}if(!this.closed&&this.room===room){const m=canonical||{...payload,at:this.now()};this.cb.message(this.uid,{...m,id:messageId(this.uid,m.at)});if(canonical)await this.history.append(room,canonical).catch(()=>false)}}
+ async send(text){
+  if(this.closed||this.busy||!this.registered||!this.room||!this.connected)throw Error('接続を確認してください。');
+  const room=this.room,payload={name:this.profile.name,text,at:this.stamp()},sentAt=this.now();await this.dbm.set(this.ref(this.messagePath(room)),payload);
+  if(this.closed||this.room!==room)return;
+  const match=v=>v?.name===payload.name&&v.text===text&&Number.isFinite(v.at)&&v.at!==this.lastCanonAt;
+  const cached=()=>this.ownCanonical?.room===room&&match(this.ownCanonical.m)&&this.ownCanonical.m.at>=sentAt-2000?this.ownCanonical.m:null;
+  let canonical=null,delivered=false;
+  const echo=m=>{if(!delivered&&!this.closed&&this.room===room){delivered=true;this.cb.message(this.uid,{...m,id:messageId(this.uid,m.at)})}};
+  const task=(async()=>{
+    for(let attempt=0;attempt<2&&!canonical;attempt++){
+     try{this.historyReport('canonical-read');const v=(await within(this.dbm.get(this.ref(this.messagePath(room))),attempt?1500:4000)).val();if(match(v)){canonical=v;this.historyReport('canonical-ok')}else this.historyReport('canonical-missing',Error('Canonical record missing or mismatched'))}catch(e){this.historyReport('canonical-failed',e)}
+     if(!canonical&&cached()){canonical=cached();this.historyReport('canonical-watcher-fallback')}
+    }
+    if(!canonical){canonical=cached();if(canonical)this.historyReport('canonical-watcher-fallback')}
+    if(this.closed||this.room!==room)return;
+    echo(canonical||{...payload,at:sentAt});
+    if(canonical){this.lastCanonAt=canonical.at;try{const ok=await this.history.append(room,canonical);if(ok)this.historyReport('stored');else if(!this.historyState.stage.endsWith('failed'))this.historyReport('append-failed',Error('No eligible slot or expired message'))}catch(e){this.historyReport('append-failed',e)}}
+  })();
+  // Don't hold up the compose UI over five seconds; any in-flight operation is
+  // still checked against the exact canonical message and active room by rules.
+  try{await within(task,5000)}catch(e){echo(canonical||cached()||{...payload,at:sentAt});this.historyReport('append-deferred',e)}
+ }
+
  async close(){this.closed=true;this.registered=false;clearInterval(this.heartbeat);clearInterval(this.motion);document.removeEventListener('visibilitychange',this.visibility);this.stopListeners();if(this.attendance.mode)await this.attendance.close();if(this.positionWrite&&this.connected)await this.positionWrite.catch(()=>{});if(this.room&&this.connected)await this.cleanup(this.room).catch(()=>{});this.offConnected?.();this.offOffset?.();if(this.auth)await this.authm.signOut(this.auth).catch(()=>{});this.room=null;}
 }
 

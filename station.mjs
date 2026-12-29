@@ -1,7 +1,7 @@
-import {PLAZA_CELLS,roomPortals,canWalk,groundHeight,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=6';
+import {PLAZA_CELLS,roomPortals,canWalk,groundHeight,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261229r6';
 import {StationNetwork} from './network.mjs?v=2';
-import {AVATARS,paintCharacter} from './avatars.mjs?v=6';
-import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=6';
+import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r6';
+import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r6';
 let choiceStorage;try{choiceStorage=globalThis.sessionStorage}catch{}
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 const ROOMS=[{id:'plaza',name:'CENTRAL PLAZA',jp:'中央広場',c:'#79efcd',track:1},{id:'room1',name:'JOY ATRIUM',jp:'歓喜の広間',c:'#62b6fd',track:1},{id:'room2',name:'NOCTURNE HALL',jp:'夜想の広間',c:'#b8e585',track:2},{id:'room3',name:'QUIET CHAMBER',jp:'静寂の間',c:'#e9ae79',track:3},{id:'room4',name:'CLOUD DECK',jp:'天空デッキ',c:'#dcb9f9',track:4},{id:'room5',name:'KOI GARDEN',jp:'鯉の庭',c:'#f2e178',track:5},{id:'room6',name:'EARTH VIEW',jp:'地球展望室',c:'#80e7ee',track:6}];
@@ -14,7 +14,7 @@ const notice=text=>{$('notice').textContent=text;clearTimeout(state.noticeTimer)
 const text=(el,value)=>{el.textContent=String(value??'')};
 const sprites=AVATARS.map((_,i)=>{const c=document.createElement('canvas');c.width=64;c.height=80;paintCharacter(c.getContext('2d'),i);return c});
 for(let i=0;i<AVATARS.length;i++){const b=document.createElement('button');b.type='button';b.className='avatarOption';b.title=AVATARS[i][2];b.setAttribute('aria-label','アバター '+AVATARS[i][2]);b.setAttribute('aria-pressed',String(i===state.avatar));const preview=document.createElement('img');preview.src=sprites[i].toDataURL();preview.alt='';b.appendChild(preview);b.onclick=()=>{state.avatar=i;updateAvatarChoice();for(const [k,node] of [...$('avatarPicker').children].entries())node.setAttribute('aria-pressed',String(k===i));};$('avatarPicker').appendChild(b)}
-function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=6&avatar='+state.avatar}
+function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20261229r6&avatar='+state.avatar}
 updateAvatarChoice();
 try{const url=new URL(location.href);if(url.searchParams.has('avatar')&&saveAvatarChoice(state.avatar,choiceStorage)){url.searchParams.delete('avatar');history.replaceState(null,'',url)}}catch{}
 for(const r of ROOMS){const b=document.createElement('button');b.type='button';b.dataset.room=r.id;text(b,r.jp);const s=document.createElement('span');text(s,r.name);b.append(s);b.onclick=()=>moveRoom(r.id);$('roomList').append(b)}

@@ -8,7 +8,7 @@
         ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid",
         ".validate": "newData.hasChildren(['room','at'])",
         "room": {
-          ".validate": "newData.isString() && (newData.val() === 'plaza' || newData.val() === 'room1' || newData.val() === 'room2' || newData.val() === 'room3' || newData.val() === 'room4' || newData.val() === 'room5' || newData.val() === 'room6')"
+          ".validate": "newData.isString() && (newData.val() === 'plaza' || newData.val() === 'room1' || newData.val() === 'room2' || newData.val() === 'room3' || newData.val() === 'room4' || newData.val() === 'room5' || newData.val() === 'room6' || newData.val() === 'room1a' || newData.val() === 'room1b' || newData.val() === 'room2a' || newData.val() === 'room2b' || newData.val() === 'room3a' || newData.val() === 'room3b' || newData.val() === 'room4a' || newData.val() === 'room4b' || newData.val() === 'room5a' || newData.val() === 'room5b' || newData.val() === 'room6a' || newData.val() === 'room6b')"
         },
         "at": {
           ".validate": "newData.isNumber() && newData.val() >= now - 5000 && newData.val() <= now + 1000"
@@ -21,12 +21,12 @@
     "rooms": {
       "$room": {
         "people": {
-          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6') && root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && query.orderByChild === 'at' && query.limitToLast > 0 && query.limitToLast <= 100",
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6' || $room === 'room1a' || $room === 'room1b' || $room === 'room2a' || $room === 'room2b' || $room === 'room3a' || $room === 'room3b' || $room === 'room4a' || $room === 'room4b' || $room === 'room5a' || $room === 'room5b' || $room === 'room6a' || $room === 'room6b') && root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && query.orderByChild === 'at' && query.limitToLast > 0 && query.limitToLast <= 100",
           ".indexOn": [
             "at"
           ],
           "$uid": {
-            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6') && (!newData.exists() || (root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && (!data.exists() || newData.child('at').val() >= data.child('at').val() + 100)))",
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6' || $room === 'room1a' || $room === 'room1b' || $room === 'room2a' || $room === 'room2b' || $room === 'room3a' || $room === 'room3b' || $room === 'room4a' || $room === 'room4b' || $room === 'room5a' || $room === 'room5b' || $room === 'room6a' || $room === 'room6b') && (!newData.exists() || (root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && (!data.exists() || newData.child('at').val() >= data.child('at').val() + 100)))",
             ".validate": "newData.hasChildren(['name','avatar','x','z','yaw','at'])",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
@@ -52,12 +52,12 @@
           }
         },
         "messages": {
-          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6') && root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && query.orderByChild === 'at' && query.limitToLast > 0 && query.limitToLast <= 100",
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6' || $room === 'room1a' || $room === 'room1b' || $room === 'room2a' || $room === 'room2b' || $room === 'room3a' || $room === 'room3b' || $room === 'room4a' || $room === 'room4b' || $room === 'room5a' || $room === 'room5b' || $room === 'room6a' || $room === 'room6b') && root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && query.orderByChild === 'at' && query.limitToLast > 0 && query.limitToLast <= 100",
           ".indexOn": [
             "at"
           ],
           "$uid": {
-            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6') && (!newData.exists() || (root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && root.child('rooms').child($room).child('people').child($uid).exists() && root.child('rooms').child($room).child('people').child($uid).child('at').val() >= now - 30000 && (!data.exists() || newData.child('at').val() >= data.child('at').val() + 1000)))",
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && ($room === 'plaza' || $room === 'room1' || $room === 'room2' || $room === 'room3' || $room === 'room4' || $room === 'room5' || $room === 'room6' || $room === 'room1a' || $room === 'room1b' || $room === 'room2a' || $room === 'room2b' || $room === 'room3a' || $room === 'room3b' || $room === 'room4a' || $room === 'room4b' || $room === 'room5a' || $room === 'room5b' || $room === 'room6a' || $room === 'room6b') && (!newData.exists() || (root.child('membership').child(auth.uid).child('room').val() === $room && root.child('membership').child(auth.uid).child('at').val() >= now - 45000 && root.child('rooms').child($room).child('people').child($uid).exists() && root.child('rooms').child($room).child('people').child($uid).child('at').val() >= now - 30000 && (!data.exists() || newData.child('at').val() >= data.child('at').val() + 1000)))",
             ".validate": "newData.hasChildren(['name','text','at'])",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24 && newData.val() === root.child('rooms').child($room).child('people').child($uid).child('name').val()"

@@ -25,3 +25,6 @@
  #stationLayout.chat-expanded{grid-template-columns:minmax(0,1fr) minmax(260px,46vw);grid-template-rows:1fr}
  #stationLayout.chat-expanded #chatLog{min-height:100px}
 }
+.annexDetails{grid-column:1/-1;border:1px solid #36566b;background:#122737;border-radius:5px;padding:5px}.annexDetails summary{cursor:pointer;color:#a9e3d9;font-size:12px}
+.annexOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-top:5px}.roomList .annexOptions button:first-child{grid-column:auto}.roomList .annexOptions button{font-size:11px;padding:5px}
+@media(pointer:coarse),(max-width:800px){.annexOptions{grid-template-columns:repeat(3,minmax(0,1fr))}.annexDetails summary{font-size:11px}.annexOptions button{min-height:29px}}

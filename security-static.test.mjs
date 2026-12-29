@@ -19,6 +19,7 @@ const now=1000000, present={name:'pilot',avatar:2,x:2,z:3,yaw:0,at:now};
 const base={membership:{a:{room:'plaza',at:now},b:{room:'room1',at:now}},rooms:{plaza:{people:{a:present}},room1:{people:{b:{...present,name:'moon'}}}}};
 const auth={uid:'a',token:{firebase:{sign_in_provider:'anonymous'}}};
 const ctx=(overrides={})=>({...{auth,root:new Snap(base),now,$room:'plaza',$uid:'a',newData:new Snap(null),data:new Snap(null),query:{orderByChild:'at',limitToLast:100}},...overrides});
+import {ROOMS} from './room-model.mjs';
 let n=0;
 const evalRule=(r,c)=>typeof r==='boolean'?r:vm.runInNewContext(r,c,{timeout:1000});
 const check=(r,c,expected,label)=>{assert.equal(evalRule(r,c),expected,label);n++};
@@ -73,3 +74,13 @@ check(p.x['.validate'],ctx({newData:new Snap(101)}),false,'x bounds');
 check(p.z['.validate'],ctx({newData:new Snap(-101)}),false,'z bounds');
 check(p.yaw['.validate'],ctx({newData:new Snap(11)}),false,'yaw bounds');
 console.log(n+' offline actual-rule-expression logic checks passed (not Firebase engine).');
+
+for(const {id} of ROOMS){
+ const dataRoot={membership:{a:{room:id,at:now}},rooms:{[id]:{people:{a:present}}}};
+ const c=ctx({$room:id,root:new Snap(dataRoot)});
+ check(membership.room['.validate'],ctx({newData:new Snap(id)}),true,'valid '+id);
+ for(const r of [people['.read'],messages['.read']]){check(r,c,true,'bounded in '+id);for(const {id:other} of ROOMS)if(other!==id)check(r,{...c,$room:other},false,'isolated '+id+' / '+other)}
+ for(const [rec,val] of [[p,present],[m,validMessage]])check(rec['.write'],{...c,newData:new Snap(val)},true,'own write '+id);
+}
+for(const id of ['room1c','room7','room1a/../plaza','room0a','other'])check(membership.room['.validate'],ctx({newData:new Snap(id)}),false,'invalid '+id);
+console.log('Extended static rule assertions:',n,'19 valid room IDs, pairwise read isolation, valid writes, invalid labels.');

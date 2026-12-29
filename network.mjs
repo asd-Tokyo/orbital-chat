@@ -1,4 +1,5 @@
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r8';
+import {isRoomId} from './room-model.mjs?v=20261229r10';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r10';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export class StationNetwork {
  constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;}
@@ -30,6 +31,7 @@ export class StationNetwork {
  async register(room){const db=this.dbm;const p=[this.memberPath(room),this.messagePath(room),this.membershipPath()];const handles=p.map(path=>db.onDisconnect(this.ref(path)));try{await Promise.all(handles.map(h=>h.remove()));this.removals=handles}catch(e){await Promise.allSettled(handles.map(h=>h.cancel()));throw e}}
  async cleanup(room){this.registered=false;this.stopListeners();if(!room)return;const db=this.dbm;if(!this.connected)throw Error('通信が切断中です。再接続後に移動してください。');await db.remove(this.ref(this.memberPath(room)));await db.remove(this.ref(this.messagePath(room)));await db.remove(this.ref(this.membershipPath()));await Promise.allSettled(this.removals.map(h=>h.cancel()));this.removals=[]}
  async move(room,pos){
+  if(!isRoomId(room))throw Error('無効な部屋です。');
   if(this.busy||this.closed||!this.connected)return false;
   this.busy=true;try{
    if(this.positionWrite)await this.positionWrite.catch(()=>{});if(this.room)await this.cleanup(this.room);

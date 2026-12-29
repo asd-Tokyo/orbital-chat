@@ -1,5 +1,5 @@
 // Shared chooser commitment; numeric ID only, never nickname or identity.
-import {AVATARS} from './avatars.mjs?v=20261229r8';
+import {AVATARS} from './avatars.mjs?v=20261229r10';
 export const CHOICE_KEY='orbital-avatar-choice';
 export function avatarId(value){
  if(typeof value==='string' && !/^(0|[1-9]\d*)$/.test(value))return null;
@@ -19,7 +19,7 @@ export function saveAvatarChoice(value,storage){
  try{storage?.setItem(CHOICE_KEY,String(id));return true}catch{return false}
 }
 
-export const ENTRY_KEY='orbital-gallery-entry-v8';
+export const ENTRY_KEY='orbital-gallery-entry-v10';
 // A new browser session enters the gallery first. Explicit numeric choice is
 // carried in the URL, so blocked storage cannot cause a redirect loop.
 export function entryRoute(search='',storage){
@@ -28,5 +28,5 @@ export function entryRoute(search='',storage){
  let previous=null,ready=false;try{previous=avatarId(storage?.getItem(CHOICE_KEY));ready=storage?.getItem(ENTRY_KEY)==='1'}catch{}
  if(ready&&previous!==null)return {ready:true,id:previous};
  const id=requested??previous;
- return {ready:false,href:'./gallery.html?v=20261229r8'+(id===null?'':'&avatar='+id)}
+ return {ready:false,href:'./gallery.html?v=20261229r10'+(id===null?'':'&avatar='+id)}
 }

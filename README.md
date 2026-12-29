@@ -39,3 +39,9 @@
 ## 権利表示
 
 独自のアプリケーションコード・描画に関する権利は権利者に留保されます。本試作の利用案内と音楽ファイルの条件は別です。Bachの歴史的楽譜・楽曲には所有権を主張せず、デジタル音符データおよび音源の条件は [BGM_CREDITS.md](./BGM_CREDITS.md) に記載しています。
+
+## アバター追加
+
+既存8種を保持し、ペンギン、クマ、熱帯魚、チェスの駒、レトロロボット、蝶、浮かぶ顔のおよびアリスの独自描画8種を追加しました（全16種）。当時の3Dチャット文化のモチーフから着想した新規制作であり、WC/J原版の画像・正確な再現ではありません。
+
+アリスは Lewis Carroll の文学作品 *Alice’s Adventures in Wonderland*（1865年）に着想した独立したビクトリア朝風の描画です。現代の映画・商業作品の衣装デザインやWorlds Chatの原版アバターを複製していません。[1996年7月28日 San Francisco Chronicle](https://www.sfgate.com/entertainment/article/whole-new-worlds-3-d-environments-you-can-2973042.php) にWorlds Chatにおけるアリスへの言及があります。

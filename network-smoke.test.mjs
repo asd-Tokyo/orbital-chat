@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import {StationNetwork} from './network.mjs';
 globalThis.document={removeEventListener(){}};
 const data=new Map(),watchers=new Set(),disconnects=new Map(),errors=[],events={};
-const now=()=>Date.now(),roomOf=uid=>data.get('membership/'+uid)?.room;
+let tick=0;const now=()=>tick=Math.max(Date.now(),tick+1),roomOf=uid=>data.get('membership/'+uid)?.room;
 function snapshot(prefix){const found={};for(const [k,v] of data)if(k.startsWith(prefix+'/')&&k.slice(prefix.length+1).split('/').length===1)found[k.slice(prefix.length+1)]=structuredClone(v);return Object.keys(found).length?found:null}
 function emit(path){for(const w of [...watchers])if(path.startsWith(w.path+'/')&&roomOf(w.uid)===w.path.split('/')[1])w.cb({val:()=>snapshot(w.path)})}
 function sdk(uid){return{

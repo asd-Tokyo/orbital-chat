@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORBITAL / 3D Chat Station</title><link rel="stylesheet" href="./station.css?v=1"></head>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORBITAL / 3D Chat Station</title><link rel="stylesheet" href="./station.css?v=3"></head>
 <body>
 <header><div class="brand"><span class="signal">◉</span> ORBITAL<span class="minor">CHAT STATION // 001</span></div><div class="status"><b id="location">CENTRAL PLAZA</b><span id="connection" role="status">接続準備中</span></div><button id="musicButton" title="BGM設定" aria-expanded="false">♫ <span>BGM</span></button><button id="helpButton">？ 操作</button></header>
 <main>
@@ -19,4 +19,4 @@
 <form id="loginForm"><label for="nickname">ニックネーム（仮名・1〜24文字）</label><input id="nickname" maxlength="24" autocomplete="off" placeholder="例：StarFox" required><div class="avatarLabel">アバターを選択</div><div id="avatarPicker" role="group" aria-label="アバター"></div><label class="consent"><input type="checkbox" id="consent" required> 実名・学校名・連絡先などの個人情報を入力しない。公共スペースでは他の参加者に発言が見えることを理解しました。</label><button type="submit" class="primary" id="join">▶ オンライン入場</button><button type="button" id="offline">ひとりで下見（通信なし）</button></form><p id="loginStatus" role="status"></p><small>非商用の試作。個人の学習・交流のための匿名利用を想定。</small></section></div>
 <div id="helpPanel" class="overlay" hidden><section class="modal help"><h2>操作案内</h2><p>PC：W / S・↑ / ↓で前後移動、A / Dで左右移動、<b>マウスドラッグ・← / →キー</b>で視点を回します。ドアの近くで <b>E / 入室</b> を押します。</p><p>スマートフォン：左下のボタンで移動、右下で視点変更。画面をドラッグして視点を回せます。右側の部屋一覧から直接移動することもできます。</p><p>チャットは現在の部屋だけ。表示範囲「近く」は6m以内の発言を表示するためのフィルターで、秘密の会話ではありません。</p><button id="helpClose">閉じる</button></section></div>
 <div id="musicPanel" hidden><strong>♫ BGM</strong><button id="musicClose">閉じる</button><p id="trackLabel">Bach Inventions</p><label><input id="musicEnabled" type="checkbox"> BGMを再生</label><label for="volume">音量 <output id="volumeValue">40%</output></label><input type="range" id="volume" min="0" max="100" value="40"><small id="musicStatus">オリジナル演奏データを準備中。</small></div>
-<audio id="bgm" loop preload="none"></audio><script type="module" src="./station.mjs?v=2"></script></body></html>
+<audio id="bgm" loop preload="none"></audio><script type="module" src="./station.mjs?v=3"></script></body></html>

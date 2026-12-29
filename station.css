@@ -3,3 +3,4 @@
 @media(orientation:landscape) and (max-height:600px){main{grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:1fr}.side{display:flex}#touch{bottom:28px}.roomList{grid-template-columns:repeat(2,1fr)}.roomList button:first-child{grid-column:1/-1}#chatLog{min-height:70px}}
 
 .person .mute{padding:2px 5px;font-size:10px;margin-left:5px}#view:focus{outline:none}#view:focus-visible{outline:1px solid #69f5da;outline-offset:-1px}
+.avatarOption{width:48px;height:56px;padding:2px;display:grid;place-items:center}.avatarOption img{max-width:40px;max-height:48px;image-rendering:pixelated;pointer-events:none}

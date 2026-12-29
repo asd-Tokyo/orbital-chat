@@ -6,3 +6,22 @@
 .avatarOption{width:48px;height:56px;padding:2px;display:grid;place-items:center}.avatarOption img{max-width:40px;max-height:48px;image-rendering:pixelated;pointer-events:none}
 
 .galleryLink{display:flex;flex-direction:column;gap:3px;padding:13px 14px;border:1px solid #79d5ba;border-radius:6px;background:linear-gradient(135deg,#2b5960,#20404e);color:#e1fff3;text-decoration:none;outline-offset:3px}.galleryLink b{font-size:17px}.galleryLink small{color:#c5e9db!important}.galleryLink:hover,.galleryLink:focus-visible{background:#346d6b}.avatarLabel strong{color:var(--accent)}
+
+/* Chat history expands in-place, never into a modal that hides movement or input. */
+.chatTools{flex-wrap:wrap}.chatTools label{white-space:nowrap}.chatTools #expandChat{margin-left:auto;white-space:nowrap}.chatTools #clearChat{margin-left:0;white-space:nowrap}
+#expandChat[aria-expanded=true]{background:#2a585e;border-color:var(--accent);color:#c9ffed}
+#stationLayout.chat-expanded{grid-template-columns:minmax(0,1fr) minmax(330px,min(48vw,680px))}
+#stationLayout.chat-expanded #chatLog{min-height:150px;flex:1}
+#stationLayout.chat-expanded .side{gap:5px}
+#stationLayout.chat-expanded #roster{max-height:74px}
+.quickAvatar{border:1px solid #365368;border-radius:5px;padding:7px}.quickAvatar summary{cursor:pointer;color:#a9c6ce;font-size:12px}.quickAvatar #avatarPicker{margin-top:7px}
+@media(pointer:coarse),(max-width:800px){
+ #stationLayout.chat-expanded{grid-template-columns:1fr;grid-template-rows:minmax(150px,32%) minmax(0,1fr)}
+ #stationLayout.chat-expanded #chatLog{min-height:130px}
+ #stationLayout.chat-expanded #chatForm{position:sticky;bottom:0;background:var(--panel);padding:3px 0;z-index:2}
+ .chatTools #expandChat,.chatTools #clearChat{min-height:32px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #stationLayout.chat-expanded{grid-template-columns:minmax(0,1fr) minmax(260px,46vw);grid-template-rows:1fr}
+ #stationLayout.chat-expanded #chatLog{min-height:100px}
+}

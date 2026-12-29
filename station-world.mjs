@@ -34,7 +34,7 @@ export function groundHeight(room,x,z){
  if(Math.abs(x)<4&&z<-10&&z>-16){const d=Math.min(-10-z,z+16);return Math.min(6,Math.floor(d*2)+1)*.15}return 0;
 }
 export function moveWalk(room,x,z,dx,dz){if(canWalk(room,x+dx,z+dz))return{x:x+dx,z:z+dz};if(canWalk(room,x+dx,z))x+=dx;if(canWalk(room,x,z+dz))z+=dz;return{x,z}}
-export function returnSpawn(old){const d=PLAZA_PORTALS.find(p=>p.target===old);return d?{x:d.x+(d.rot===Math.PI/2?-2:d.rot===-Math.PI/2?2:0),z:d.z+(d.rot===0?2:0),yaw:d.rot===0?Math.PI:d.rot===Math.PI/2?-Math.PI/2:Math.PI/2}:{x:0,z:5.5,yaw:0}}
+export function returnSpawn(old){const d=PLAZA_PORTALS.find(p=>p.target===old);return d?{x:d.x+(d.rot===Math.PI/2?-2.8:d.rot===-Math.PI/2?2.8:0),z:d.z+(d.rot===0?2.8:0),yaw:d.rot===0?Math.PI:d.rot===Math.PI/2?-Math.PI/2:Math.PI/2}:{x:0,z:5.5,yaw:0}}
 export function lineClear(room,a,b){const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.6);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;if(room==='plaza'?!plazaCell(x,z):(ROOM_OBSTACLES[room]||[]).some(o=>o.tall&&contains(o,x,z)))return false}return true}
 export function plazaGeometry({face,plane,quad,box,labels,prism}){
  const floorRect=(x0,z0,x1,z1,step,colors)=>{for(let x=x0;x<x1;x+=step)for(let z=z0;z<z1;z+=step){const i=(Math.round((x-x0+z-z0)/step))%2;plane(x,z,Math.min(x+step,x1),Math.min(z+step,z1),0,colors[i])}};

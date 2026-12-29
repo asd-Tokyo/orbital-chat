@@ -15,6 +15,25 @@ function participant(uid){events[uid]={people:[],messages:[]};const n=new Statio
 const a=participant('alpha'),b=participant('beta');assert.equal(await a.move('plaza',{x:0,z:0,yaw:0}),true);assert.equal(await b.move('plaza',{x:2,z:0,yaw:0}),true);
 assert.equal(roomOf('alpha'),'plaza');assert.equal(roomOf('beta'),'plaza');assert.ok(events.alpha.people.at(-1).beta);assert.ok(events.beta.people.at(-1).alpha);assert.equal(a.registered,true);assert.equal(disconnects.size,6);
 await a.send('Hello!');assert.equal(events.alpha.messages.at(-1)[1].text,'Hello!');assert.equal(events.beta.messages.at(-1)[1].text,'Hello!');
+// Firebase can report a local estimated serverTimestamp, then its corrected value.
+const ownWatcher=[...watchers].find(w=>w.uid==='alpha'&&w.path.endsWith('/messages'));
+const originalSet=a.dbm.set;
+let delayedEcho;
+a.dbm.set=async(path,v)=>{
+ await originalSet(path,v);
+ if(path.includes('/messages/')){
+  const echoTime=v.at+7;ownWatcher.cb({val:()=>({alpha:{...v,at:echoTime}})});
+  delayedEcho=()=>ownWatcher.cb({val:()=>({alpha:{...v,at:echoTime+6}})});
+ }
+};
+const selfCount=events.alpha.messages.length,otherCount=events.beta.messages.length;
+await a.send('Repeated timestamp');assert.equal(events.alpha.messages.length,selfCount+1,'pre-ACK echoes do not duplicate own message');assert.equal(events.beta.messages.length,otherCount+1);
+delayedEcho();assert.equal(events.alpha.messages.length,selfCount+1,'post-ACK echo does not duplicate own message');
+await a.send('Repeated timestamp');assert.equal(events.alpha.messages.length,selfCount+2,'identical text intentionally sent twice remains two messages');
+a.dbm.set=async()=>{throw Error('write denied')};
+await assert.rejects(a.send('Failed send'));assert.equal(events.alpha.messages.length,selfCount+2,'failed sends not echoed');
+a.dbm.set=originalSet;
+
 const oldCallback=[...watchers].find(w=>w.uid==='beta'&&w.path.endsWith('/messages')).cb;assert.equal(await b.move('room3',{x:0,z:5,yaw:0}),true);assert.equal(roomOf('beta'),'room3');assert.equal(data.has('rooms/plaza/people/beta'),false);assert.equal(data.has('rooms/plaza/messages/beta'),false);
 const bm=events.beta.messages.length,am=events.alpha.messages.length;await a.send('Plaza only');assert.equal(events.beta.messages.length,bm);oldCallback({val:()=>({alpha:{text:'stale',name:'alpha',at:Date.now()+100}})});assert.equal(events.beta.messages.length,bm,'old callback ignored');await b.send('Room 3 only');assert.equal(events.alpha.messages.length,am+1,'room isolated');assert.equal(events.beta.messages.at(-1)[1].text,'Room 3 only');
 b.connected=false;b.registered=false;await assert.rejects(b.send('Offline'));b.connected=true;disconnects.set('betafail',true);await assert.rejects(b.reconnect());assert.equal(b.registered,false);await assert.rejects(b.send('No registration'));disconnects.delete('betafail');await b.renew();assert.equal(b.registered,true);

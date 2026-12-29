@@ -1,4 +1,4 @@
-import {StationNetwork} from './network.mjs';
+import {StationNetwork} from './network.mjs?v=2';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 const ROOMS=[{id:'plaza',name:'CENTRAL PLAZA',jp:'中央広場',c:'#79efcd',track:1},{id:'room1',name:'OBSERVATORY',jp:'展望室',c:'#62b6fd',track:1},{id:'room2',name:'ZEN GARDEN',jp:'静寂の庭',c:'#b8e585',track:2},{id:'room3',name:'JAZZ LOUNGE',jp:'ラウンジ',c:'#e9ae79',track:3},{id:'room4',name:'LIBRARY',jp:'ライブラリー',c:'#dcb9f9',track:4},{id:'room5',name:'LABORATORY',jp:'研究室',c:'#f2e178',track:5},{id:'room6',name:'EARTH VIEW',jp:'地球展望室',c:'#80e7ee',track:6}];
 const AVATARS=[['#78e7c5','◉'],['#efae74','◆'],['#84bbff','■'],['#c3a4ff','✦'],['#ffe28f','☀'],['#ff91b5','♥'],['#9cdb8a','●'],['#aabccc','▲']];

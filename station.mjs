@@ -1,11 +1,11 @@
-import {PLAZA_CELLS,roomPortals,canWalk,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=4';
+import {PLAZA_CELLS,roomPortals,canWalk,groundHeight,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=6';
 import {StationNetwork} from './network.mjs?v=2';
-import {AVATARS,paintCharacter} from './avatars.mjs?v=4';
-import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=5';
+import {AVATARS,paintCharacter} from './avatars.mjs?v=6';
+import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=6';
 let choiceStorage;try{choiceStorage=globalThis.sessionStorage}catch{}
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 const ROOMS=[{id:'plaza',name:'CENTRAL PLAZA',jp:'中央広場',c:'#79efcd',track:1},{id:'room1',name:'JOY ATRIUM',jp:'歓喜の広間',c:'#62b6fd',track:1},{id:'room2',name:'NOCTURNE HALL',jp:'夜想の広間',c:'#b8e585',track:2},{id:'room3',name:'QUIET CHAMBER',jp:'静寂の間',c:'#e9ae79',track:3},{id:'room4',name:'CLOUD DECK',jp:'天空デッキ',c:'#dcb9f9',track:4},{id:'room5',name:'KOI GARDEN',jp:'鯉の庭',c:'#f2e178',track:5},{id:'room6',name:'EARTH VIEW',jp:'地球展望室',c:'#80e7ee',track:6}];
-const state={room:'plaza',x:0,z:3,yaw:0,active:false,offline:false,joining:false,avatar:loadAvatarChoice(globalThis.location?.search||'',choiceStorage),name:'',people:{},messages:[],blocked:new Set(),net:null,lastSend:0,keys:new Set(),touch:new Set(),lastFrame:0,lastRoster:0,panel:null};
+const state={room:'plaza',x:0,z:5.5,yaw:0,active:false,offline:false,joining:false,avatar:loadAvatarChoice(globalThis.location?.search||'',choiceStorage),name:'',people:{},messages:[],blocked:new Set(),net:null,lastSend:0,keys:new Set(),touch:new Set(),lastFrame:0,lastRoster:0,panel:null};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),roomInfo=()=>ROOMS.find(r=>r.id===state.room),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const portals=()=>roomPortals(state.room);
 const localPeople=()=>Object.entries(state.people).filter(([id,p])=>id!==state.net?.uid&&p&&typeof p.name==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&canWalk(state.room,p.x,p.z)&&Number.isFinite(p.at)&&(state.net?.now()||Date.now())-p.at<45000);
@@ -14,7 +14,7 @@ const notice=text=>{$('notice').textContent=text;clearTimeout(state.noticeTimer)
 const text=(el,value)=>{el.textContent=String(value??'')};
 const sprites=AVATARS.map((_,i)=>{const c=document.createElement('canvas');c.width=64;c.height=80;paintCharacter(c.getContext('2d'),i);return c});
 for(let i=0;i<AVATARS.length;i++){const b=document.createElement('button');b.type='button';b.className='avatarOption';b.title=AVATARS[i][2];b.setAttribute('aria-label','アバター '+AVATARS[i][2]);b.setAttribute('aria-pressed',String(i===state.avatar));const preview=document.createElement('img');preview.src=sprites[i].toDataURL();preview.alt='';b.appendChild(preview);b.onclick=()=>{state.avatar=i;updateAvatarChoice();for(const [k,node] of [...$('avatarPicker').children].entries())node.setAttribute('aria-pressed',String(k===i));};$('avatarPicker').appendChild(b)}
-function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=5&avatar='+state.avatar}
+function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=6&avatar='+state.avatar}
 updateAvatarChoice();
 try{const url=new URL(location.href);if(url.searchParams.has('avatar')&&saveAvatarChoice(state.avatar,choiceStorage)){url.searchParams.delete('avatar');history.replaceState(null,'',url)}}catch{}
 for(const r of ROOMS){const b=document.createElement('button');b.type='button';b.dataset.room=r.id;text(b,r.jp);const s=document.createElement('span');text(s,r.name);b.append(s);b.onclick=()=>moveRoom(r.id);$('roomList').append(b)}
@@ -23,7 +23,7 @@ function renderRoster(){const people=localPeople(),host=$('roster');host.replace
 function drawMessages(){const log=$('chatLog');log.replaceChildren();for(const m of state.messages){if($('range').value==='near'&&!m.near)continue;const node=document.createElement('div');node.className='msg';const n=document.createElement('strong'),time=document.createElement('time'),body=document.createElement('p');text(n,m.name);text(time,new Date(m.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}));text(body,m.text);node.append(n,time,body);log.append(node)}if(!log.children.length){const p=document.createElement('p');p.className='muted';text(p,'同じ部屋の新しいメッセージが表示されます。');log.append(p)}log.scrollTop=log.scrollHeight}
 function receive(uid,m){if(!state.active||state.joining||state.blocked.has(uid)||!m||typeof m.text!=='string'||typeof m.name!=='string')return;const p=state.people[uid],near=uid===state.net?.uid||!!p&&distance(p,state)<=6&&lineClear(state.room,state,p);state.messages.push({uid,name:m.name.slice(0,24),text:m.text.slice(0,160),at:m.at,near});if(state.messages.length>60)state.messages.shift();drawMessages()}
 $('range').onchange=drawMessages;$('clearChat').onclick=()=>{state.messages=[];drawMessages()};
-function spawn(room){return room==='plaza'?{x:0,z:3,yaw:0}:{x:0,z:5,yaw:0}}
+function spawn(room){return room==='plaza'?{x:0,z:5.5,yaw:0}:{x:0,z:5,yaw:0}}
 async function moveRoom(id){if(!state.active||state.joining||!ROOMS.some(r=>r.id===id))return;if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.keys.clear();state.touch.clear();state.net?.setPosition(state);canvas.focus();notice('中央広場に戻りました。')}return;}state.joining=true;state.keys.clear();state.touch.clear();refreshRoom();const old=state.room,p=id==='plaza'?returnSpawn(old):spawn(id);state.room=id;Object.assign(state,p);state.people={};state.messages=[];drawMessages();try{if(!state.offline&&!await state.net.move(id,p))throw Error('接続を確認してください。');musicChange();notice(roomInfo().jp+'に移動しました。')}catch(e){notice('移動できません：'+e.message);if(state.net&&!state.net.room)await leave();else {state.room=old;Object.assign(state,spawn(old))}}finally{state.joining=false;refreshRoom();canvas.focus()}}
 const safeName=()=>String($('nickname').value||'').trim().replace(/[\u0000-\u001f\u007f]/g,'').slice(0,24);
 async function join(offline){if(state.joining||state.active)return;const name=safeName();if(!offline&&(!name||!$('consent').checked)){text($('loginStatus'),'仮名を入力し、利用条件を確認してください。');return}state.joining=true;$('join').disabled=true;$('offline').disabled=true;text($('loginStatus'),offline?'':'接続中…');try{state.name=name||'Visitor';state.offline=offline;state.room='plaza';state.people={};state.messages=[];Object.assign(state,spawn('plaza'));musicChange(true);
@@ -50,11 +50,11 @@ function update(dt){if(!state.active||state.joining||!$('helpPanel').hidden||!$(
 // Software 3D: original vertex geometry, near-plane clipping, depth painting.
 const W=()=>canvas.width,H=()=>canvas.height;
 const starPoints=Array.from({length:85},(_,i)=>[(((i*9301+49297)%233280)/233280),(((i*12713+33247)%199233)/199233),.5+(i%3)*.5]);
-let camC=1,camS=0;
-function transform(p){const x=p[0]-state.x,z=p[2]-state.z;return [x*camC+z*camS,p[1]-1.65,x*camS-z*camC]}
+let camC=1,camS=0,eyeY=1.65,lastCamRoom='',lastCamX=0,lastCamZ=0;
+function transform(p){const x=p[0]-state.x,z=p[2]-state.z;return [x*camC+z*camS,p[1]-eyeY,x*camS-z*camC]}
 function clip(poly,near=.13){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=a[2]>=near,ib=b[2]>=near;if(ia)out.push(a);if(ia!==ib){const t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
 function screen(p){const f=H()*.92;return [W()/2+p[0]*f/p[2],H()*.46-p[1]*f/p[2]]}
-let geo=[],labels=[],flatBase=[],flatDetails=[],solid=[];
+let geo=[],labels=[],flatBase=[],flatDetails=[],solid=[],backdrop=[];
 function face(v,color,stroke='#20394f'){const center=[0,1,2].map(i=>v.reduce((s,p)=>s+p[i],0)/v.length),radius=Math.max(...v.map(p=>Math.hypot(p[0]-center[0],p[1]-center[1],p[2]-center[2])));geo.push({v,color,stroke,center,radius})}
 function plane(x0,z0,x1,z1,y,color){face([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],color)}
 function quad(x,y,z,w,h,rot,color,stroke){const c=Math.cos(rot),s=Math.sin(rot),a=[x-w*c/2,y,z+w*s/2],b=[x+w*c/2,y,z-w*s/2],d=[a[0],y+h,a[2]],e=[b[0],y+h,b[2]];face([a,b,e,d],color,stroke)}
@@ -62,52 +62,36 @@ function box(x,y,z,w,h,d,c){const a=x-w/2,b=x+w/2,k=z-d/2,l=z+d/2,t=y+h;face([[a
 function prism(x,z,r,y,h,sides,colors){for(let i=0;i<sides;i++){const a=i*2*Math.PI/sides,b=(i+1)*2*Math.PI/sides;face([[x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)],[x+r*Math.cos(b),y+h,z+r*Math.sin(b)],[x+r*Math.cos(a),y+h,z+r*Math.sin(a)]],colors[i%colors.length])}}
 function buildGeometry(){
  geo=[];labels=[];const r=roomInfo(),accent=r.c,plaza=r.id==='plaza';
- if(plaza)plazaGeometry({face,plane,quad,box,labels});
- else {
- for(let x=-12;x<12;x+=3)for(let z=-11;z<10;z+=3){const alt=((x+12+z+11)/3)%2;plane(x,z,x+3,Math.min(z+3,10),0,(r.id==='room1'?(alt?'#cf9f87':'#9bcdb8'):r.id==='room2'?(alt?'#3b344e':'#51425f'):r.id==='room3'?(alt?'#273a55':'#354764'):r.id==='room4'?(alt?'#8cbcd4':'#b0dbe9'):r.id==='room5'?(alt?'#647d59':'#809669'):(alt?'#344b57':'#405864')));plane(x,z,x+3,Math.min(z+3,10),4.6,alt?'#293b4b':'#364b5b')}
- for(let i=-12;i<12;i+=3){let x=i+1.5;quad(x,0,-11,3,4.6,0,'#7b929c','#3d5766');quad(x,0,10,3,4.6,Math.PI,'#586c7c','#3d5766');quad(x,.35,-10.98,3,.18,0,accent,accent);quad(x,.35,9.98,3,.18,Math.PI,accent,accent)}
- for(let i=-11;i<10;i+=3){let z=i+1.5,w=Math.min(3,10-i);quad(-12,0,z,w,4.6,-Math.PI/2,'#667f8f','#263b4c');quad(12,0,z,w,4.6,Math.PI/2,'#667f8f','#263b4c');quad(-11.98,.35,z,w,.18,-Math.PI/2,accent,accent);quad(11.98,.35,z,w,.18,Math.PI/2,accent,accent)}
- // Overhead strip lights and metal pilasters.
- for(const x of [-9,-3,3,9]){plane(x-1,-10.9,x+1,-8.5,4.57,'#c4e9ed');plane(x-1,7.6,x+1,9.9,4.57,'#9fcdd9')}
- for(const x of [-10,10])for(const z of [-8,7])box(x,0,z,.45,4.6,.45,['#354e61','#49687a','#9cbbc1']);
+ const primitives={face,plane,quad,box,labels,prism};
+ if(plaza)plazaGeometry(primitives);else themedGeometry(r.id,accent,primitives);
+ // Original rounded hatch: beveled silhouette, colored ring and center door.
+ for(const p of portals()){
+   const rr=ROOMS.find(a=>a.id===p.target),nx=p.rot===0||p.rot===Math.PI?0:-Math.sign(p.rot),nz=p.rot===0?1:p.rot===Math.PI?-1:0,base=groundHeight(state.room,p.x,p.z);
+   const outline=(w,h,y,offset,color,stroke)=>{const corners=[[-w*.5,y+h*.2],[-w*.35,y],[w*.35,y],[w*.5,y+h*.2],[w*.5,y+h*.8],[w*.35,y+h],[-w*.35,y+h],[-w*.5,y+h*.8]];face(corners.map(([x,v])=>[p.x+nx*offset+x*Math.cos(p.rot),base+v,p.z+nz*offset-x*Math.sin(p.rot)]),color,stroke)};
+   outline(3.16,3.8,0,.025,'#334b61','#253a50');outline(2.94,3.52,.14,.045,'#8a9eac','#cad9db');outline(2.63,3.25,.28,.065,rr.c,'#39576a');outline(2.33,2.97,.41,.09,'#192c41','#223c53');
+   quad(p.x+nx*.12,base+1.37,p.z+nz*.12,2.05,.045,p.rot,'#5c798b','#46657b');
+   labels.push({x:p.x+nx*.14,y:base+3.47,z:p.z+nz*.14,text:rr.name,color:rr.c,max:40});
+   labels.push({x:p.x+nx*.17,y:base+1.63,z:p.z+nz*.17,text:'DOOR / '+rr.jp,color:'#e3fffa',max:13});
  }
- const ds=portals();
- for(const p of ds){const rr=ROOMS.find(a=>a.id===p.target),nx=p.rot===0?0:p.rot===Math.PI?0:-Math.sign(p.rot),nz=p.rot===0?1:p.rot===Math.PI?-1:0;const xx=p.x+nx*.02,zz=p.z+nz*.02;quad(xx,0,zz,2.95,3.65,p.rot,'#1b3045','#122434');quad(xx+nx*.025,.17,zz+nz*.025,2.52,3.18,p.rot,rr.c,'#101f33');quad(xx+nx*.055,.34,zz+nz*.055,2.12,2.82,p.rot,'#192b45','#4d6b7b');quad(xx+nx*.08,2.85,zz+nz*.08,2.12,.27,p.rot,'#527a89');labels.push({x:xx+nx*.13,y:3.35,z:zz+nz*.13,text:rr.name,color:rr.c,max:40});labels.push({x:xx+nx*.16,y:1.58,z:zz+nz*.16,text:'DOOR / '+rr.jp,color:'#e3fffa',max:13});}
- // Floor circles are rendered as bevel segmented rings and do not obstruct walking.
- if(plaza){const n=16;for(let i=0;i<n;i++){let a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;face([[3.8*Math.cos(a),.014,-1.5+3.8*Math.sin(a)],[4.15*Math.cos(a),.014,-1.5+4.15*Math.sin(a)],[4.15*Math.cos(b),.014,-1.5+4.15*Math.sin(b)],[3.8*Math.cos(b),.014,-1.5+3.8*Math.sin(b)]],i%2?'#65d6cb':'#b5f8df','#557b8e')}for(const x of [-.25,.25])plane(x-.12,-8.8,x+.12,2.5,.02,'#96d9da');}
- else {
-  // Original themed consoles against the rear walls. Panoramic space window.
-  quad(0,1.15,-10.94,11,2.75,0,'#132443','#9bc4d1');quad(0,1.35,-10.89,10.5,2.34,0,'#060e21','#2b658b');
-  for(let i=0;i<60;i++){const x=-5+(i*7.37%10),y=1.4+(i*1.93%2.1);quad(x,y,-10.83,.025+(i%3)*.015,.025+(i%2)*.018,0,i%4?'#d2e5ff':'#93e4cc','#20354a')}
-  const planetX=r.id==='room6'?1.4:-2.4,planetZ=-10.8,cy=2.55,R=r.id==='room6'?1.03:.66,n=20;for(let i=0;i<n;i++){const a=2*Math.PI*i/n,b=2*Math.PI*(i+1)/n;face([[planetX,cy,planetZ],[planetX+R*Math.cos(a),cy+R*Math.sin(a),planetZ],[planetX+R*Math.cos(b),cy+R*Math.sin(b),planetZ]],i%3?r.c:'#9dc7dc','#27415f')}
-  for(const x of [-8,8])box(x,0,-7.8,2.9,.8,1,['#284151','#34576b',r.c]);
-  // Distinct themed furniture at the edges of each pod.
-  if(r.id==='room1'){for(let i=0;i<7;i++){const x=-9+i*3;box(x,0,-6,1.9,.42,1.8,['#ac6c81','#7ca4b2','#f7cf83']);box(x,.42,-6,1.9,.55,.25,['#9a7189','#d893ad','#f0c0d2']);for(let k=0;k<3;k++)box(x-1.2+k*.8,3.6,-8,.3,.5,.3,['#f9c26d','#9dd5ba','#e998c1'])}}
-  if(r.id==='room2'){for(const x of [-8,8])for(const z of [-7,-1,5])box(x,0,z,.6,4.5,.6,['#45415d','#5c5371','#b8a8cb']);for(let z=-7;z<6;z+=4){for(let i=0;i<10;i++){const a=Math.PI*i/10,b=Math.PI*(i+1)/10;face([[8*Math.cos(a),2.2+2.2*Math.sin(a),z],[8*Math.cos(b),2.2+2.2*Math.sin(b),z],[7.5*Math.cos(b),2.2+1.9*Math.sin(b),z],[7.5*Math.cos(a),2.2+1.9*Math.sin(a),z]],'#73698a','#c4adc9')}}for(let i=0;i<9;i++)quad(-4+i,1.4,-10.77,.9,2.3,0,['#705b95','#c59770','#517fb5'][i%3],'#2a304b')}
-  if(r.id==='room3'){for(const x of [-8,8]){box(x,0,-5,3.2,.5,1.35,['#354d6b','#455675','#7086a6']);box(x,.5,-5.55,3.2,.68,.35,['#32445e','#4b5d7a','#8398b1']);}for(let i=0;i<15;i++)quad(-5+(i*.73%10),1.4+(i*.4%2.5),-10.75,.035,.4,0,'#7c9db9','#7c9db9');}
-  if(r.id==='room4'){for(let i=0;i<7;i++){const x=-9+i*3,z=-7+i%2*3;box(x,0,z,2.1,.22,2,['#859bb5','#9dc2d9','#e7f3f7']);for(let j=0;j<4;j++)box(x-.7+j*.45,2.8+(i%3)*.4,z-.3+j%2*.65,1.1,.42,.8,['#b5d6e4','#d1e5ed','#f1f9fb'])}}
-  if(r.id==='room5'){plane(-5,-7,5,1,.015,'#617c69');plane(-4.7,-6.7,4.7,.7,.022,'#438b9b');for(let i=0;i<9;i++){const x=-3.8+i*.92,z=-5.7+(i*1.7%5);const c=i%2?'#f2b36f':'#f5dfc3';face([[x-.35,.03,z],[x,.03,z-.17],[x+.42,.03,z],[x,.03,z+.17]],c,'#a26458');face([[x-.34,.03,z],[x-.65,.03,z-.19],[x-.65,.03,z+.19]],c,'#a26458')}for(const x of [-8,8]){box(x,0,-5,2.4,.4,2,['#526c4f','#6c845a','#849b6a']);box(x,.4,-5,.18,1.4,.18,['#725741','#8d7056','#a39879']);for(let i=0;i<6;i++)box(x+Math.cos(i)*.5,1.3+i%2*.4,-5+Math.sin(i)*.5,.85,.45,.8,['#59845d','#78a16e','#b1d18a'])}}
-  if(r.id==='room6'){for(const x of [-8,8]){box(x,0,-5.0,3.2,.4,1.8,['#244c68','#325d77','#80aebc']);box(x,.4,-5.6,3.2,.45,.4,['#305976','#50768f','#6fc4db'])}}
-  labels.push({x:0,y:4.12,z:-10.75,text:r.name,color:r.c,max:60});
- }
- flatBase=[];flatDetails=[];solid=[];for(const f of geo){const h=f.v[0][1],flat=f.v.every(v=>v[1]===h)&&(h<.035||h>=4.55);if(!flat)solid.push(f);else if(h===0||h===4.6)flatBase.push(f);else flatDetails.push(f)}
+ flatBase=[];flatDetails=[];solid=[];backdrop=[];for(const f of geo){const [x,y,z]=f.center;if((plaza&&(Math.abs(x)>23||z<-23||z>33))||(!plaza&&z<-11.01)){backdrop.push(f);continue}const h=f.v[0][1],flat=f.v.every(v=>v[1]===h)&&(h<.035||h>=4.55);if(!flat)solid.push(f);else if(h===0||h===4.6)flatBase.push(f);else flatDetails.push(f)}
 }
 function resize(){const rect=canvas.getBoundingClientRect(),scale=Math.min(1,780/Math.max(1,rect.width),560/Math.max(1,rect.height));const w=Math.max(240,Math.round(rect.width*scale)),h=Math.max(170,Math.round(rect.height*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}}
 function paintFace(f){const points=clip(f.v.map(transform));if(points.length<3)return;const p=points.map(screen);if(Math.max(...p.map(v=>v[0]))<0||Math.min(...p.map(v=>v[0]))>W()||Math.max(...p.map(v=>v[1]))<0||Math.min(...p.map(v=>v[1]))>H())return;ctx.beginPath();ctx.moveTo(...p[0]);for(const v of p.slice(1))ctx.lineTo(...v);ctx.closePath();ctx.fillStyle=f.color;ctx.fill();ctx.strokeStyle=f.stroke;ctx.lineWidth=.7;ctx.stroke()}
 function paintLabel(l){if(!lineClear(state.room,state,l))return;const q=transform([l.x,l.y,l.z]);if(q[2]<.35||q[2]>(l.max||40))return;const [x,y]=screen(q);if(x<0||x>W()||y<0||y>H())return;const fs=clamp(H()*.32/q[2],9,23);ctx.font='bold '+fs+'px monospace';const width=ctx.measureText(l.text).width+10;ctx.fillStyle='#101c31d9';ctx.fillRect(x-width/2,y-fs,width,fs+5);ctx.fillStyle=l.color;ctx.textAlign='center';ctx.fillText(l.text,x,y)}
-function paintAvatar(p){if(!lineClear(state.room,state,p))return;const q=transform([p.x,0,p.z]);if(q[2]<.35||q[2]>32)return;const [x,y]=screen(q),h=H()*.92*1.6/q[2],w=h*.6;if(x+w<0||x-w>W())return;const[a,sym]=AVATARS[p.avatar]||AVATARS[0];ctx.fillStyle='#10172c77';ctx.beginPath();ctx.ellipse(x,y,w*.55,h*.12,0,0,Math.PI*2);ctx.fill();ctx.drawImage(sprites[p.avatar]||sprites[0],x-w*.65,y-h*.93,w*1.3,h*.93);const fs=clamp(h*.17,9,18);ctx.font='bold '+fs+'px monospace';ctx.textAlign='center';ctx.fillStyle='#081627e8';const label=p.name.slice(0,24);const tw=ctx.measureText(label).width+10;ctx.fillRect(x-tw/2,y-h*.95-fs,tw,fs+6);ctx.fillStyle='#e4fff6';ctx.fillText(label,x,y-h*.95)}
+function paintAvatar(p){if(!lineClear(state.room,state,p))return;const q=transform([p.x,groundHeight(state.room,p.x,p.z),p.z]);if(q[2]<.35||q[2]>32)return;const [x,y]=screen(q),h=H()*.92*1.6/q[2],w=h*.6;if(x+w<0||x-w>W())return;const[a,sym]=AVATARS[p.avatar]||AVATARS[0];ctx.fillStyle='#10172c77';ctx.beginPath();ctx.ellipse(x,y,w*.55,h*.12,0,0,Math.PI*2);ctx.fill();ctx.drawImage(sprites[p.avatar]||sprites[0],x-w*.65,y-h*.93,w*1.3,h*.93);const fs=clamp(h*.17,9,18);ctx.font='bold '+fs+'px monospace';ctx.textAlign='center';ctx.fillStyle='#081627e8';const label=p.name.slice(0,24);const tw=ctx.measureText(label).width+10;ctx.fillRect(x-tw/2,y-h*.95-fs,tw,fs+6);ctx.fillStyle='#e4fff6';ctx.fillText(label,x,y-h*.95)}
 let prevRoom='';
-function render(){resize();camC=Math.cos(state.yaw);camS=Math.sin(state.yaw);if(prevRoom!==state.room){prevRoom=state.room;buildGeometry()}ctx.fillStyle='#081321';ctx.fillRect(0,0,W(),H());ctx.fillStyle='#9bb4d0';for(const [x,y,r] of starPoints)ctx.fillRect(x*W(),y*H(),r,r);
+function render(dt=.016){resize();camC=Math.cos(state.yaw);camS=Math.sin(state.yaw);const targetY=1.65+groundHeight(state.room,state.x,state.z);if(lastCamRoom!==state.room||Math.hypot(lastCamX-state.x,lastCamZ-state.z)>3)eyeY=targetY;else eyeY+=(targetY-eyeY)*Math.min(1,dt*14);lastCamRoom=state.room;lastCamX=state.x;lastCamZ=state.z;if(prevRoom!==state.room){prevRoom=state.room;buildGeometry()}const sky=state.room==='room4';ctx.fillStyle=sky?'#86bddc':state.room==='room5'?'#142c43':'#081321';ctx.fillRect(0,0,W(),H());if(sky){const g=ctx.createLinearGradient(0,0,0,H());g.addColorStop(0,'#629ad1');g.addColorStop(.68,'#b9e2ed');g.addColorStop(1,'#d8e8e8');ctx.fillStyle=g;ctx.fillRect(0,0,W(),H())}else{ctx.fillStyle='#9bb4d0';for(const [x,y,r] of starPoints)ctx.fillRect(x*W(),y*H(),r,r)}
  // Sort faces and billboard actors together by depth; labels follow their wall plane.
  const slope=W()/(H()*1.84),edge=Math.sqrt(1+slope*slope),visible=(f,q)=>q[2]+f.radius>=.13&&Math.abs(q[0])<=slope*q[2]+edge*f.radius;
+ for(const {f,q} of backdrop.map(f=>({f,q:transform(f.center)})).filter(({f,q})=>visible(f,q)).sort((a,b)=>b.q[2]-a.q[2]))paintFace(f);
  for(const f of flatBase)if(visible(f,transform(f.center)))paintFace(f);
  for(const f of flatDetails)if(visible(f,transform(f.center)))paintFace(f);
  const elements=[];for(const f of solid){const q=transform(f.center);if(q[2]>-2&&visible(f,q))elements.push({depth:q[2],draw:()=>paintFace(f)})}
  for(const l of labels){const d=transform([l.x,l.y,l.z])[2];if(d>.1)elements.push({depth:d-.01,draw:()=>paintLabel(l)})}
- for(const [,p] of localPeople()){const d=transform([p.x,0,p.z])[2];if(d>.1)elements.push({depth:d,draw:()=>paintAvatar(p)})}
+ for(const [,p] of localPeople()){const d=transform([p.x,groundHeight(state.room,p.x,p.z),p.z])[2];if(d>.1)elements.push({depth:d,draw:()=>paintAvatar(p)})}
  elements.sort((a,b)=>b.depth-a.depth);for(const e of elements)e.draw();
- const m=minimap,isPlaza=state.room==='plaza',sc=isPlaza?2.1:5.3,xx=x=>72+x*sc,zz=z=>(isPlaza?62:72)+z*sc;m.fillStyle='#0a1828';m.fillRect(0,0,144,144);m.strokeStyle='#5d8398';if(isPlaza){for(const key of PLAZA_CELLS){const [x,z]=key.split(',').map(Number);m.fillStyle=exteriorCell(x+.5,z+.5)?'#425951':'#304d5d';m.fillRect(xx(x),zz(z),2*sc+.1,2*sc+.1)}}else m.strokeRect(xx(-11),zz(-10),22*sc,19*sc);for(const p of portals()){m.fillStyle=ROOMS.find(r=>r.id===p.target).c;m.fillRect(xx(p.x)-3,zz(p.z)-3,6,6)}for(const [,p] of localPeople()){m.fillStyle=AVATARS[p.avatar]?.[0]||'#cde';m.beginPath();m.arc(xx(p.x),zz(p.z),2.5,0,Math.PI*2);m.fill()}
+ const m=minimap,isPlaza=state.room==='plaza',sc=isPlaza?2.1:5.3,xx=x=>72+x*sc,zz=z=>(isPlaza?62:72)+z*sc;m.fillStyle='#0a1828';m.fillRect(0,0,144,144);m.strokeStyle='#5d8398';if(isPlaza){for(const key of PLAZA_CELLS){const [x,z]=key.split(',').map(Number);m.fillStyle=exteriorCell(x+.5,z+.5)?'#425951':groundHeight('plaza',x+1,z+1)>0?'#69777e':'#304d5d';m.fillRect(xx(x),zz(z),2*sc+.1,2*sc+.1)}}else m.strokeRect(xx(-11),zz(-10),22*sc,19*sc);for(const p of portals()){m.fillStyle=ROOMS.find(r=>r.id===p.target).c;m.fillRect(xx(p.x)-3,zz(p.z)-3,6,6)}for(const [,p] of localPeople()){m.fillStyle=AVATARS[p.avatar]?.[0]||'#cde';m.beginPath();m.arc(xx(p.x),zz(p.z),2.5,0,Math.PI*2);m.fill()}
  m.save();m.translate(xx(state.x),zz(state.z));m.rotate(state.yaw);m.fillStyle='#ffee85';m.strokeStyle='#0f1828';m.lineWidth=1.5;m.beginPath();m.moveTo(0,-7);m.lineTo(5,6);m.lineTo(0,3);m.lineTo(-5,6);m.closePath();m.fill();m.stroke();m.restore();
 }
-function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);render();if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'E / 入室 → '+ROOMS.find(r=>r.id===d.target).jp:'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);render(dt);if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'E / 入室 → '+ROOMS.find(r=>r.id===d.target).jp:'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
 refreshRoom();musicChange();requestAnimationFrame(loop);

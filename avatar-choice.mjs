@@ -1,5 +1,5 @@
 // Shared chooser commitment; numeric ID only, never nickname or identity.
-import {AVATARS} from './avatars.mjs?v=4';
+import {AVATARS} from './avatars.mjs?v=6';
 export const CHOICE_KEY='orbital-avatar-choice';
 export function avatarId(value){
  if(typeof value==='string' && !/^(0|[1-9]\d*)$/.test(value))return null;

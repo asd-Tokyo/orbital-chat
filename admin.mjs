@@ -1,5 +1,5 @@
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r17';
-import {ROOMS,isRoomId} from './room-model.mjs?v=20261229r17';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r18';
+import {ROOMS,isRoomId} from './room-model.mjs?v=20261229r18';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export const RETENTION_MS=30*24*60*60*1000, PAGE_SIZE=500, MAX_SCAN=10000;
 const VALID_UID=/^[A-Za-z0-9_-]{1,128}$/;
@@ -63,7 +63,7 @@ export async function loginAdmin(email,password){
  }catch(e){await auth.signOut(au).catch(()=>{});throw e}
 }
 export function createAdminAPI({db,database,auth,au}){
- const ref=(path='')=>db.ref(database,path);
+ const ref=(path='')=>path ? db.ref(database,path) : db.ref(database);
  const read=async path=>(await db.get(ref(path))).val();
  return {
   logout:()=>auth.signOut(au),

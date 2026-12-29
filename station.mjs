@@ -1,13 +1,13 @@
-import {setupChatResize} from './chat-resize.mjs?v=20261229r17';
-import {ROOMS,MAIN_ROOMS,ANNEX_ROOMS,isAnnex,getRoom} from './room-model.mjs?v=20261229r17';
-import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261229r17';
-import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261229r17';
-import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261229r17';
-import {StationNetwork} from './network.mjs?v=20261229r17';
-import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r17';
-import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261229r17';
-import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r17';
-import {setupPopulation,populationText} from './population.mjs?v=20261229r17';
+import {setupChatResize} from './chat-resize.mjs?v=20261229r18';
+import {ROOMS,MAIN_ROOMS,ANNEX_ROOMS,isAnnex,getRoom} from './room-model.mjs?v=20261229r18';
+import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261229r18';
+import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261229r18';
+import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261229r18';
+import {StationNetwork} from './network.mjs?v=20261229r18';
+import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r18';
+import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261229r18';
+import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r18';
+import {setupPopulation,populationText} from './population.mjs?v=20261229r18';
 let choiceStorage;try{choiceStorage=globalThis.sessionStorage}catch{}
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 
@@ -22,7 +22,7 @@ const population=setupPopulation((counts,status)=>{const label=status==='loading
 const sprites=AVATARS.map((_,i)=>{const c=document.createElement('canvas');c.width=64;c.height=80;paintCharacter(c.getContext('2d'),i);return c});
 const avatarViews=createAvatarViewCache(()=>document.createElement('canvas'),sprites);
 for(let i=0;i<AVATARS.length;i++){const b=document.createElement('button');b.type='button';b.className='avatarOption';b.title=AVATARS[i][2];b.setAttribute('aria-label','アバター '+AVATARS[i][2]);b.setAttribute('aria-pressed',String(i===state.avatar));const preview=document.createElement('img');preview.src=sprites[i].toDataURL();preview.alt='';b.appendChild(preview);b.onclick=()=>{state.avatar=i;updateAvatarChoice();for(const [k,node] of [...$('avatarPicker').children].entries())node.setAttribute('aria-pressed',String(k===i));};$('avatarPicker').appendChild(b)}
-function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20261229r17&avatar='+state.avatar}
+function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20261229r18&avatar='+state.avatar}
 updateAvatarChoice();
 try{const url=new URL(location.href);if(url.searchParams.has('avatar')&&saveAvatarChoice(state.avatar,choiceStorage)){url.searchParams.delete('avatar');history.replaceState(null,'',url)}}catch{}
 const roomButtons=[],roomCountLabels=new Map(),annexDetails=document.createElement('details'),annexGrid=document.createElement('div');annexDetails.className='annexDetails';annexGrid.className='annexOptions';const summary=document.createElement('summary');text(summary,'各ポッドの小部屋（12室）');annexDetails.append(summary,annexGrid);

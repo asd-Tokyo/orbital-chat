@@ -1,7 +1,7 @@
-import {isRoomId} from './room-model.mjs?v=20261229r17';
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r17';
-import {Attendance} from './population.mjs?v=20261229r17';
-import {RoomHistory,messageId,within} from './room-history.mjs?v=20261229r17';
+import {isRoomId} from './room-model.mjs?v=20261229r18';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r18';
+import {Attendance} from './population.mjs?v=20261229r18';
+import {RoomHistory,messageId,within} from './room-history.mjs?v=20261229r18';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export class StationNetwork {
  constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;this.attendance=new Attendance(this);this.history=new RoomHistory(this);this.historyState={stage:'idle',detail:''};this.ownCanonical=null;this.lastCanonAt=null;this.onlineConsent=false;this.moderation={open:true,blocked:false};this.moderationOff=[];}
@@ -39,7 +39,7 @@ export class StationNetwork {
   }
  }
  now(){return Date.now()+(this.offset||0)}
- ref(path){return this.dbm.ref(this.db,path)}
+ ref(path){return path ? this.dbm.ref(this.db,path) : this.dbm.ref(this.db)}
  stamp(){return this.dbm.serverTimestamp()}
  memberPath(room=this.room){return 'rooms/'+room+'/people/'+this.uid}
  messagePath(room=this.room){return 'rooms/'+room+'/messages/'+this.uid}

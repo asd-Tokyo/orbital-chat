@@ -1,17 +1,17 @@
-import {setupChatResize} from './chat-resize.mjs?v=20261229r16';
-import {ROOMS,MAIN_ROOMS,ANNEX_ROOMS,isAnnex,getRoom} from './room-model.mjs?v=20261229r16';
-import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261229r16';
-import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261229r16';
-import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261229r16';
-import {StationNetwork} from './network.mjs?v=20261229r16';
-import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r16';
-import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261229r16';
-import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r16';
-import {setupPopulation,populationText} from './population.mjs?v=20261229r16';
+import {setupChatResize} from './chat-resize.mjs?v=20261229r17';
+import {ROOMS,MAIN_ROOMS,ANNEX_ROOMS,isAnnex,getRoom} from './room-model.mjs?v=20261229r17';
+import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261229r17';
+import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261229r17';
+import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261229r17';
+import {StationNetwork} from './network.mjs?v=20261229r17';
+import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r17';
+import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261229r17';
+import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r17';
+import {setupPopulation,populationText} from './population.mjs?v=20261229r17';
 let choiceStorage;try{choiceStorage=globalThis.sessionStorage}catch{}
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 
-const state={room:'plaza',x:0,z:7,yaw:0,active:false,offline:false,joining:false,avatar:loadAvatarChoice(globalThis.location?.search||'',choiceStorage),name:'',people:{},messages:[],historySuppressed:false,blocked:new Set(),net:null,lastSend:0,keys:new Set(),touch:new Set(),lastFrame:0,lastRoster:0,doorUntil:0,chatExpanded:false,panel:null};
+const state={room:'plaza',x:0,z:7,yaw:0,active:false,offline:false,joining:false,leaving:false,moderationReason:'',avatar:loadAvatarChoice(globalThis.location?.search||'',choiceStorage),name:'',people:{},messages:[],historySuppressed:false,blocked:new Set(),net:null,lastSend:0,keys:new Set(),touch:new Set(),lastFrame:0,lastRoster:0,doorUntil:0,chatExpanded:false,panel:null};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),roomInfo=()=>ROOMS.find(r=>r.id===state.room),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const portals=()=>roomPortals(state.room);
 const localPeople=()=>Object.entries(state.people).filter(([id,p])=>id!==state.net?.uid&&p&&typeof p.name==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&canWalk(state.room,p.x,p.z)&&Number.isFinite(p.at)&&(state.net?.now()||Date.now())-p.at<45000);
@@ -22,7 +22,7 @@ const population=setupPopulation((counts,status)=>{const label=status==='loading
 const sprites=AVATARS.map((_,i)=>{const c=document.createElement('canvas');c.width=64;c.height=80;paintCharacter(c.getContext('2d'),i);return c});
 const avatarViews=createAvatarViewCache(()=>document.createElement('canvas'),sprites);
 for(let i=0;i<AVATARS.length;i++){const b=document.createElement('button');b.type='button';b.className='avatarOption';b.title=AVATARS[i][2];b.setAttribute('aria-label','アバター '+AVATARS[i][2]);b.setAttribute('aria-pressed',String(i===state.avatar));const preview=document.createElement('img');preview.src=sprites[i].toDataURL();preview.alt='';b.appendChild(preview);b.onclick=()=>{state.avatar=i;updateAvatarChoice();for(const [k,node] of [...$('avatarPicker').children].entries())node.setAttribute('aria-pressed',String(k===i));};$('avatarPicker').appendChild(b)}
-function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20261229r16&avatar='+state.avatar}
+function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20261229r17&avatar='+state.avatar}
 updateAvatarChoice();
 try{const url=new URL(location.href);if(url.searchParams.has('avatar')&&saveAvatarChoice(state.avatar,choiceStorage)){url.searchParams.delete('avatar');history.replaceState(null,'',url)}}catch{}
 const roomButtons=[],roomCountLabels=new Map(),annexDetails=document.createElement('details'),annexGrid=document.createElement('div');annexDetails.className='annexDetails';annexGrid.className='annexOptions';const summary=document.createElement('summary');text(summary,'各ポッドの小部屋（12室）');annexDetails.append(summary,annexGrid);
@@ -33,7 +33,7 @@ population.start();
 function refreshRoom(){text($('location'),roomInfo().name);text($('rosterHeading'),'IN THIS ROOM');if(isAnnex(state.room))annexDetails.open=true;for(const b of roomButtons){b.classList.toggle('active',b.dataset.room===state.room);b.disabled=!state.active||state.joining||(b.dataset.room===state.room&&state.room!=='plaza')}renderRoster()}
 
 function renderRoster(){const people=localPeople(),host=$('roster');host.replaceChildren();const add=(name,avatar,d,id)=>{const row=document.createElement('div');row.className='person';const dot=document.createElement('span');dot.className='dot';dot.style.color=AVATARS[avatar]?.[0]||AVATARS[0][0];dot.style.background=dot.style.color;const label=document.createElement('span');text(label,name);const extra=document.createElement('small');text(extra,d);row.append(dot,label,extra);if(id){const mute=document.createElement('button');mute.type='button';mute.className='mute';mute.textContent=state.blocked.has(id)?'解除':'非表示';mute.title='この参加者のチャットを自分だけ非表示';mute.onclick=()=>{if(state.blocked.has(id))state.blocked.delete(id);else state.blocked.add(id);state.messages=state.messages.filter(m=>!state.blocked.has(m.uid));drawMessages();renderRoster()};row.append(mute)}host.append(row)};if(state.active)add(state.name,state.avatar,'自分');for(const [id,p] of people)add(p.name,p.avatar,distance(p,state).toFixed(1)+'m',id);text($('rosterCount'),(people.length+(state.active?1:0))+'人')}
-function drawMessages(){const log=$('chatLog'),oldTop=Number(log.scrollTop)||0,atBottom=!Number.isFinite(log.scrollHeight)||log.scrollHeight-oldTop-(Number(log.clientHeight)||0)<32;log.replaceChildren();for(const m of state.messages){if($('range').value==='near'&&!m.near)continue;const node=document.createElement('div');node.className='msg';const n=document.createElement('strong'),time=document.createElement('time'),body=document.createElement('p');text(n,m.name);text(time,new Date(m.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+(m.historical?' / 入室前':''));text(body,m.text);node.append(n,time,body);log.append(node)}if(!log.children.length){const p=document.createElement('p');p.className='muted';text(p,state.offline?'下見中はチャットを表示しません。':'直近20分の会話（最大20件）と新しい発言が表示されます。');log.append(p)}log.scrollTop=atBottom?log.scrollHeight:oldTop}
+function drawMessages(){const log=$('chatLog'),oldTop=Number(log.scrollTop)||0,atBottom=!Number.isFinite(log.scrollHeight)||log.scrollHeight-oldTop-(Number(log.clientHeight)||0)<32;log.replaceChildren();for(const m of state.messages){if($('range').value==='near'&&!m.near)continue;const node=document.createElement('div');node.className='msg';const n=document.createElement('strong'),time=document.createElement('time'),body=document.createElement('p');text(n,m.name);text(time,new Date(m.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+(m.historical?' / 入室前':''));text(body,m.text);node.append(n,time,body);log.append(node)}if(!log.children.length){const p=document.createElement('p');p.className='muted';text(p,state.offline?'下見中はチャットを表示しません。':'直近10分の会話（最大20件）と新しい発言が表示されます。');log.append(p)}log.scrollTop=atBottom?log.scrollHeight:oldTop}
 function addMessage(uid,m,historical=false){
  if(state.offline||state.blocked.has(uid)||!m||typeof m.text!=='string'||typeof m.name!=='string'||!Number.isFinite(m.at))return false;
  const value=m.text.slice(0,160);if(state.messages.some(v=>v.uid===uid&&v.text===value&&Math.abs(v.at-m.at)<80))return false;
@@ -44,23 +44,79 @@ function addMessage(uid,m,historical=false){
 function receive(uid,m){if((!state.active&&!state.joining)||state.offline||state.net?.room!==state.room)return;if(addMessage(uid,m)){state.messages.sort((a,b)=>a.at-b.at);if(state.messages.length>60)state.messages.splice(0,state.messages.length-60);drawMessages()}}
 function receiveHistory(room,rows){
  if(state.historySuppressed||room!==state.room||state.offline||(!state.active&&!state.joining)||state.net?.room!==room||!Array.isArray(rows))return;
- const now=state.net?.now()||Date.now(),recent=rows.filter(m=>m&&typeof m.uid==='string'&&Number.isFinite(m.at)&&m.at>=now-1200000&&m.at<=now+5000).sort((a,b)=>a.at-b.at).slice(-20);
+ const now=state.net?.now()||Date.now(),recent=rows.filter(m=>m&&typeof m.uid==='string'&&Number.isFinite(m.at)&&m.at>=now-600000&&m.at<=now+5000).sort((a,b)=>a.at-b.at).slice(-20);
  for(const m of recent)addMessage(m.uid,m,true);
  state.messages.sort((a,b)=>a.at-b.at);if(state.messages.length>60)state.messages.splice(0,state.messages.length-60);drawMessages();
 }
 setupChatResize($);
 $('range').onchange=drawMessages;$('clearChat').onclick=()=>{state.historySuppressed=true;state.messages=[];drawMessages()};
 function spawn(room){return roomArrival(room,'direct')}
-async function moveRoom(id,door=null){if(!state.active||state.joining||!ROOMS.some(r=>r.id===id))return;if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();state.net?.setPosition(state);canvas.focus();notice('中央広場に戻りました。')}return;}state.joining=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();refreshRoom();const old=state.room,route=door?.route||'direct',p=id==='plaza'?returnSpawn(old,route):roomArrival(id,route,old);state.room=id;Object.assign(state,p);state.people={};state.messages=[];state.historySuppressed=false;drawMessages();try{if(!state.offline&&!await state.net.move(id,p))throw Error('接続を確認してください。');musicChange();notice(roomInfo().jp+'に移動しました。')}catch(e){notice('移動できません：'+e.message);if(state.net&&!state.net.room)await leave();else {state.room=old;Object.assign(state,spawn(old))}}finally{state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.joining=false;refreshRoom();canvas.focus()}}
+function setModerationNotice(reason=''){state.moderationReason=reason;text($('moderationStatus'),reason);$('moderationStatus').hidden=!reason;}
+function moderationChanged(net,status){
+ if(state.net!==net||state.offline||!status)return;
+ const reason=status.open===false?'安全管理のためオンライン交流は一時休止中です。下見は可能です。再開後にオンライン入場をお試しください。':status.blocked===true?'この匿名セッションのオンライン交流は管理者により制限されました。下見は可能です。':'';
+ setModerationNotice(reason);
+ if(!reason)return;
+ text($('loginStatus'),reason);$('send').disabled=true;$('message').disabled=true;
+ // During initial login, start()/move() are still running. The server rejects a
+ // revoked session and the join routine closes it. During play, stop immediately.
+ if(state.active)void leave(reason,net);
+}
+async function moveRoom(id,door=null){
+ if(!state.active||state.joining||state.leaving||!ROOMS.some(r=>r.id===id))return;
+ if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();state.net?.setPosition(state);canvas.focus();notice('中央広場に戻りました。')}return;}
+ const net=state.net,wasOffline=state.offline;state.joining=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();refreshRoom();
+ const old=state.room,route=door?.route||'direct',p=id==='plaza'?returnSpawn(old,route):roomArrival(id,route,old);
+ state.room=id;Object.assign(state,p);state.people={};state.messages=[];state.historySuppressed=false;drawMessages();
+ try{if(!wasOffline&&!await net.move(id,p))throw Error('接続を確認してください。');if(!state.active||state.net!==net)return;musicChange();notice(roomInfo().jp+'に移動しました。')}
+ catch(e){if(!state.active||state.net!==net)return;notice('移動できません：'+e.message);if(net&&!net.room)await leave('',net);else {state.room=old;Object.assign(state,spawn(old))}}
+ finally{if(state.active&&state.net===net){state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.joining=false;refreshRoom();canvas.focus()}}
+}
 const safeName=()=>String($('nickname').value||'').trim().replace(/[\u0000-\u001f\u007f]/g,'').slice(0,24);
-async function join(offline){if(state.joining||state.active)return;const name=safeName();if(!offline&&(!name||!$('consent').checked)){text($('loginStatus'),'仮名を入力し、利用条件を確認してください。');return}if(offline){population.start();}state.joining=true;$('join').disabled=true;$('offline').disabled=true;text($('loginStatus'),offline?'人数共有に接続中…':'接続中…');try{state.name=offline?'Visitor':name||'Visitor';state.offline=offline;state.room='plaza';state.people={};state.messages=[];state.historySuppressed=false;Object.assign(state,spawn('plaza'));musicChange(true);
- {state.net=new StationNetwork({connection:connected=>text($('connection'),connected?(offline?'PREVIEW / 人数のみ共有':'ONLINE / 匿名接続中'):'OFFLINE / 再接続待ち'),error:e=>notice('通信：'+e.message),people:p=>{state.people=p;renderRoster()},population:()=>population.refresh(),message:receive,history:receiveHistory});if(!offline){await state.net.start({name:state.name,avatar:state.avatar});if(!await state.net.move('plaza',spawn('plaza')))throw Error('接続が完了しませんでした。');state.net.attendance.start('online').then(()=>population.refresh()).catch(()=>{});}else{try{await state.net.start({name:state.name,avatar:state.avatar});await state.net.attendance.start('solo');text($('connection'),'PREVIEW / 人数のみ共有');void population.refresh();}catch{await state.net.close().catch(()=>{});state.net=null;population.stop();text($('connection'),'PREVIEW / 通信なし');}}}
- state.active=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;$('login').hidden=true;canvas.focus();$('leave').hidden=false;$('send').disabled=offline;$('message').disabled=offline;refreshRoom();drawMessages();musicChange();
- }catch(e){$('bgm').pause();if(state.net)await state.net.close().catch(()=>{});state.net=null;text($('loginStatus'),e.message);text($('connection'),'接続なし')}finally{state.joining=false;$('join').disabled=false;$('offline').disabled=false;refreshRoom()}}
-$('loginForm').onsubmit=e=>{e.preventDefault();join(false)};$('offline').onclick=()=>join(true);
-async function leave(){state.active=false;state.historySuppressed=false;state.blocked.clear();state.keys.clear();state.touch.clear();if(state.net)await state.net.close().catch(()=>{});state.net=null;state.people={};state.messages=[];drawMessages();state.room='plaza';Object.assign(state,spawn('plaza'));$('login').hidden=false;$('leave').hidden=true;text($('connection'),'接続なし');$('bgm').pause();population.start();void population.refresh();refreshRoom()}
-$('leave').onclick=leave;
-$('chatForm').onsubmit=async e=>{e.preventDefault();if(!state.active||state.offline||state.joining)return;const content=$('message').value.trim();if(!content||content.length>160)return;if(Date.now()-state.lastSend<1250){text($('chatStatus'),'送信間隔を1秒以上空けてください。');return}state.lastSend=Date.now();$('send').disabled=true;try{await state.net.send(content);$('message').value='';text($('chatStatus'),'送信しました。')}catch(e){text($('chatStatus'),'送信できません：'+e.message)}finally{$('send').disabled=false;$('message').focus()}};
+async function join(offline){
+ if(state.joining||state.active||state.leaving)return;
+ const name=safeName();
+ if(!offline&&(!name||!$('consent').checked||!$('archiveConsent').checked)){text($('loginStatus'),'仮名を入力し、利用条件と会話記録への同意を確認してください。');return}
+ if(offline){population.start();}else setModerationNotice('');
+ state.joining=true;$('join').disabled=true;$('offline').disabled=true;text($('loginStatus'),offline?'人数共有に接続中…':'接続中…');
+ let net=null;
+ try{
+  state.name=offline?'Visitor':name||'Visitor';state.offline=offline;state.room='plaza';state.people={};state.messages=[];state.historySuppressed=false;Object.assign(state,spawn('plaza'));musicChange(true);
+  const current=()=>state.net===net;
+  net=new StationNetwork({connection:connected=>{if(current())text($('connection'),connected?(offline?'PREVIEW / 人数のみ共有':'ONLINE / 匿名接続中'):'OFFLINE / 再接続待ち')},error:e=>{if(current())notice('通信：'+e.message)},people:p=>{if(current()){state.people=p;renderRoster()}},population:()=>{if(current())population.refresh()},message:(uid,m)=>{if(current())receive(uid,m)},history:(room,rows)=>{if(current())receiveHistory(room,rows)},moderation:status=>{if(current())moderationChanged(net,status)}});state.net=net;
+  if(!offline){
+   await net.start({name:state.name,avatar:state.avatar},{consent:true});
+   if(state.moderationReason)throw Error(state.moderationReason);
+   if(!await net.move('plaza',spawn('plaza')))throw Error('接続が完了しませんでした。');
+   if(state.moderationReason)throw Error(state.moderationReason);
+   net.attendance.start('online').then(()=>{if(current())population.refresh()}).catch(()=>{});
+  }else{
+   try{await net.start({name:state.name,avatar:state.avatar});await net.attendance.start('solo');text($('connection'),'PREVIEW / 人数のみ共有');void population.refresh()}
+   catch{await net.close().catch(()=>{});state.net=null;population.stop();text($('connection'),'PREVIEW / 通信なし')}
+  }
+  state.active=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;$('login').hidden=true;canvas.focus();$('leave').hidden=false;$('send').disabled=offline;$('message').disabled=offline;refreshRoom();drawMessages();musicChange();
+ }catch(e){
+  $('bgm').pause();if(state.net===net)state.net=null;if(net)await net.close().catch(()=>{});state.people={};state.messages=[];drawMessages();text($('loginStatus'),state.moderationReason||e.message);text($('connection'),state.moderationReason?'オンライン交流停止中':'接続なし');
+ }finally{state.joining=false;$('join').disabled=state.leaving;$('offline').disabled=state.leaving;refreshRoom()}
+}
+$('loginForm').onsubmit=e=>{e.preventDefault();return join(false)};$('offline').onclick=()=>join(true);
+async function leave(reason='',expectedNet=state.net){
+ // Detach callbacks first and clear immediately, even if remote cleanup is slow.
+ if(state.leaving||state.net!==expectedNet)return;
+ const net=state.net;state.leaving=true;state.active=false;state.joining=false;state.net=null;state.offline=false;state.historySuppressed=false;state.blocked.clear();state.keys.clear();state.touch.clear();state.people={};state.messages=[];state.lastSend=0;
+ $('send').disabled=true;$('message').disabled=true;$('message').value='';text($('chatStatus'),'1秒に1回まで送信できます。');drawMessages();state.room='plaza';Object.assign(state,spawn('plaza'));$('login').hidden=false;$('leave').hidden=true;$('join').disabled=true;$('offline').disabled=true;
+ if(reason)setModerationNotice(reason);text($('loginStatus'),reason||'');text($('connection'),reason?'オンライン交流停止中':'接続なし');$('bgm').pause();$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');refreshRoom();
+ try{if(net)await net.close().catch(()=>{})}finally{state.leaving=false;$('join').disabled=false;$('offline').disabled=false;population.start();void population.refresh();refreshRoom()}
+}
+$('leave').onclick=()=>leave();
+$('chatForm').onsubmit=async e=>{
+ e.preventDefault();if(!state.active||state.offline||state.joining||state.leaving||state.moderationReason)return;
+ const content=$('message').value.trim();if(!content||content.length>160)return;if(Date.now()-state.lastSend<1250){text($('chatStatus'),'送信間隔を1秒以上空けてください。');return}
+ const net=state.net;state.lastSend=Date.now();$('send').disabled=true;
+ try{await net.send(content);if(state.active&&state.net===net){$('message').value='';text($('chatStatus'),'送信しました。')}}
+ catch(e){if(state.active&&state.net===net)text($('chatStatus'),'送信できません：'+e.message)}
+ finally{if(state.active&&state.net===net&&!state.moderationReason){$('send').disabled=false;$('message').focus()}}
+};
 let volume=40,musicOn=true;try{const v=JSON.parse(localStorage.getItem('orbital-music')||'null');if(Number.isFinite(v?.volume))volume=clamp(Math.round(v.volume),0,100);if(typeof v?.enabled==='boolean')musicOn=v.enabled}catch{}
 $('volume').value=volume;$('musicEnabled').checked=musicOn;
 function setVolume(){volume=clamp(Number($('volume').value)||0,0,100);$('bgm').volume=volume/100;text($('volumeValue'),volume+'%');try{localStorage.setItem('orbital-music',JSON.stringify({enabled:musicOn,volume}))}catch{}}

@@ -7,18 +7,29 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const rules=JSON.parse(fs.readFileSync(new URL('./database.rules.json',import.meta.url),'utf8')).rules;
 class Snap {
- constructor(v){this.v=v}
+ constructor(v,p=null){this.v=v;this.p=p}
+ parent(){return this.p}
  val(){return this.v??null}
  exists(){return this.v!==undefined&&this.v!==null}
- child(k){return new Snap(this.v?.[k])}
+ child(k){return new Snap(this.v?.[k],this)}
  isString(){return typeof this.v==='string'}
  isNumber(){return typeof this.v==='number'&&Number.isFinite(this.v)}
  hasChildren(keys){return keys.every(k=>this.child(k).exists())}
 }
 const now=1000000, present={name:'pilot',avatar:2,x:2,z:3,yaw:0,at:now};
-const base={membership:{a:{room:'plaza',at:now},b:{room:'room1',at:now}},rooms:{plaza:{people:{a:present}},room1:{people:{b:{...present,name:'moon'}}}}};
+const base={consent:{a:{version:"r17",at:now-10000,lastAt:now-2000}},membership:{a:{room:'plaza',at:now},b:{room:'room1',at:now}},rooms:{plaza:{people:{a:present}},room1:{people:{b:{...present,name:'moon'}}}}};
 const auth={uid:'a',token:{firebase:{sign_in_provider:'anonymous'}}};
-const ctx=(overrides={})=>({...{auth,root:new Snap(base),now,$room:'plaza',$uid:'a',newData:new Snap(null),data:new Snap(null),query:{orderByChild:'at',limitToLast:100}},...overrides});
+const ctx=(overrides={})=>{
+ const c={auth,root:new Snap(base),now,$room:'plaza',$uid:'a',newData:new Snap(null),data:new Snap(null),query:{orderByChild:'at',limitToLast:100},...overrides};
+ if(!c.root.v?.consent)c.root=new Snap({...c.root.v,consent:base.consent});
+ const v=c.newData.val();
+ if(v&&typeof v==='object'&&v.archiveId){
+  const next=structuredClone(c.root.v),id=c.$room;next.archive??={};next.archive[id]??={};next.archive[id][v.archiveId]={uid:c.auth?.uid,room:id,name:v.name,text:v.text,at:v.at};
+  next.consent[c.auth?.uid].lastAt=v.at;next.rooms[id]??={};next.rooms[id].messages??={};next.rooms[id].messages[c.$uid]=v;
+  c.newData=new Snap(next).child('rooms').child(id).child('messages').child(c.$uid);
+ }
+ return c
+};
 import {ROOMS} from './room-model.mjs';
 let n=0;
 const evalRule=(r,c)=>typeof r==='boolean'?r:vm.runInNewContext(r,c,{timeout:1000});
@@ -43,7 +54,7 @@ check(membership['.validate'],ctx({newData:new Snap({room:'plaza'})}),false,'mis
 check(membership.room['.validate'],ctx({newData:new Snap('room6')}),true,'allowed room');
 check(membership.room['.validate'],ctx({newData:new Snap('room7')}),false,'invalid room');
 assert.equal(membership.$other['.validate'],false);n++;
-const p=people.$uid,m=messages.$uid,validMessage={name:'pilot',text:'hello',at:now};
+const p=people.$uid,m=messages.$uid,validMessage={name:'pilot',text:'hello',at:now,archiveId:'-NTestArchiveId12345'};
 for (const [rec,val] of [[p,present],[m,validMessage]]) {
  check(rec['.write'],ctx({newData:new Snap(val)}),true,'own create');
  check(rec['.write'],ctx({$uid:'b',newData:new Snap(val)}),false,'other write');
@@ -81,7 +92,8 @@ for(const {id} of ROOMS){
  const c=ctx({$room:id,root:new Snap(dataRoot)});
  check(membership.room['.validate'],ctx({newData:new Snap(id)}),true,'valid '+id);
  for(const r of [people['.read'],messages['.read']]){check(r,c,true,'bounded in '+id);for(const {id:other} of ROOMS)if(other!==id)check(r,{...c,$room:other},false,'isolated '+id+' / '+other)}
- for(const [rec,val] of [[p,present],[m,validMessage]])check(rec['.write'],{...c,newData:new Snap(val)},true,'own write '+id);
+ for(const [rec,val] of [[p,present],[m,validMessage]])check(rec['.write'],ctx({...c,newData:new Snap(val)}),true,'own write '+id);
 }
 for(const id of ['room1c','room7','room1a/../plaza','room0a','other'])check(membership.room['.validate'],ctx({newData:new Snap(id)}),false,'invalid '+id);
 console.log('Extended static rule assertions:',n,'19 valid room IDs, pairwise read isolation, valid writes, invalid labels.');
+

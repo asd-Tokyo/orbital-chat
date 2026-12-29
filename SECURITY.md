@@ -1,24 +1,30 @@
-# ORBITAL data handling and deployment
+# ORBITAL r17 security, moderation and retention
 
-ORBITAL is a prototype public chat station, not a private messaging or supervised classroom service. Anyone with access can join its fixed rooms. Use a non-identifying alias; do not submit real names, school names, addresses, face images, contact details, or private information. Messages must be rendered as plain text.
+ORBITAL is a public prototype, not a private messaging or supervised classroom service. Use a non-identifying alias. Do not submit real names, school names, addresses, contact details or other personal information. Messages are rendered as plain text.
 
-- The dedicated Firebase project uses Anonymous Authentication, Realtime Database and the Spark plan. Do not reuse a project containing student data or loosen the database rules.
-- The root is deny-by-default. An authenticated anonymous user can write only their own membership, location and latest-message records. The nineteen valid room IDs are `plaza`, `room1`–`room6`, and their twelve `a`/`b` annex IDs. Each is an independent chat scope. r10 draft rules must be applied together with the matching client before enabling online r10 annexes; older clients remain compatible. No production rule change is made by this source package.
-- A room membership expires after 45 seconds unless renewed. The ordinary client renews every 12 seconds and requires successful disconnect cleanup registration before chat. The rules accept only same-room bounded reads ordered by `at`, with at most 100 records per collection.
-- The server accepts a nickname of at most 24 characters; one of thirty-seven explicit integer avatar IDs (0–36; existing 0–16 unchanged); coordinates ±100, yaw ±10, and timestamps within the specified server window. Chat is limited to 160 characters, requires recent presence, and normally cannot overwrite that user's latest message faster than once per second.
-- Each room stores only each connected user's latest message, rather than a permanent transcript. The client clears local chat on room change and registers disconnect deletion for presence, message and membership. Failed/disrupted cleanup, modified clients and service failures can leave records behind. Firebase does not supply automatic expiry/deletion in this design.
-- The rate limit is not a comprehensive abuse-prevention system: deliberate delete/recreate, room re-entry, or fresh anonymous accounts can circumvent it. No moderator service, reliable identity, private room guarantee, or automated content classification is provided. The nearby view is a client-side display filter, not a confidentiality boundary.
-- Treat the system as an optional demonstration for supervised use only. Establish suitable monitoring and deletion procedures before making it broadly available. Public aliases/messages may be visible to other room participants; refrain from collecting personally identifiable or educational records.
+## Accounts and access
+- The independent Firebase Spark project uses anonymous authentication for public participation, and a dedicated email/password administrator account. Administrator authorization requires both the designated UID and the password sign-in provider; it is not a client-side password comparison. The admin page uses a separate named Firebase app with in-memory authentication. No password is contained in source or persisted by the app.
+- Before online registration the client records explicit r17 consent. Existing clients without consent are denied registration and sends; their own cleanup remains allowed. Count-only preview and fully offline preview are separate from chat.
+- The 19 valid room IDs are independent. Same-room membership expires after 45 seconds; the client renews every 12 seconds. Presence and live message collections use bounded indexed queries (100 records). Individual public history slots 0–19 are separately readable only by current same-room members for the latest 10 minutes. Expired slots are denied even to custom clients, but may remain physically stored until overwritten.
+- The administrator can close/reopen online entry or block a current anonymous session ID. Server rules deny affected registration, updates, room reads and sends. Active clients observe the control and exit; reopening requires a fresh user action. This is not a permanent identity ban: a new anonymous identity can circumvent it. There is no automatic abuse classifier or continuous monitoring.
 
-## Tests
+## Moderation archive
+- On an explicitly consenting online send, a single RTDB multi-location update atomically writes the live message, a new admin-only archive record and the consenting sender's monotonic last-send timestamp. Rules cross-check the merged state, exact server timestamp, authenticated UID, name/presence, room, message text, identifier and rate; archive records cannot be edited by anonymous callers or by the administrator. Authorized administrator deletion is allowed. This is not a guarantee of externally verifiable forensic evidence.
+- Archive fields: nickname, anonymous session UID, room ID, server timestamp and message text. IP addresses, device fingerprints, audio, and external AI uploads are not recorded by this app. A trusted backend would be required to collect reliable client IP information; service infrastructure may have its own network logs.
+- The archive is managed for moderation purposes. Thirty days is a manual management/deletion target, NOT a server TTL. The admin page defaults to recent 30-day search, supports selected or expired record deletion with confirmation, and file-local pseudonymized export. Text may itself contain identifiers; the operator must review and redact any exported material before using external tools. No automatic AI upload.
+- Consent/rate metadata and blocked UID records contain version/timestamps but no message text. They can be removed by the authorized administrator after they are no longer needed via Firebase console; archive purge does not implicitly delete these records. Do not erase rate metadata while a session is active.
+- Backups and exported files are separately controlled by the operator; remove unnecessary exports securely. There is no automated deletion while the service is inactive.
 
-`node security-static.test.mjs` evaluates the actual expressions against a local snapshot stand-in (81 logic checks; it is not an emulator).
+## Deployment / tests
+Apply the r17 database rules and matching frontend together; the old clients must reload and consent. Enable Anonymous and Email/Password providers; create the designated admin account in Firebase without storing password in code. Do not weaken rules to fix deployment errors.
 
-`security-emulator.test.mjs` was run against Firebase Database Emulator 4.11.2 using Firebase CLI 14.20.0 and OpenJDK 21, passing 113 access/validation/disconnect-cleanup tests for all 17 avatar IDs; ID 17 and fractional IDs were rejected. These tests use only a `demo-orbital-rules` emulator project, not production. Install the Firebase testing SDKs and run against an already running local RTDB emulator:
+Offline: `node security-static.test.mjs` (889 assertions), `node room-history-rules.test.mjs` (451), `node moderation-rules.test.mjs` (67), `node room-history.test.mjs`, `node network-smoke.test.mjs`, `node station-moderation-ui.test.mjs`, `node admin.test.mjs`, `node admin-ui.test.mjs`. These are simulated rules/SDK/UI tests, not actual Firebase engine validation.
+
+`security-emulator.test.mjs` has been updated for r17 consent and atomic archive, but must be run against a local Firebase RTDB emulator before claiming emulator verification. It refuses to run without FIREBASE_DATABASE_EMULATOR_HOST:
 
 ```sh
 npm install --no-save @firebase/rules-unit-testing firebase
 FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:9000 node security-emulator.test.mjs
 ```
 
-Production Rules and Anonymous Authentication must still be verified after deployment. Do not run these tests against production.
+After production deployment, verify an approved small test: anonymous entry/consent, one atomic test send, archive view by moderator but not anonymous visitor, block/reopen, emergency shutdown with active clients, cleanup, expiry and export. Never include student information in test messages.

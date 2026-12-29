@@ -1,6 +1,6 @@
 // Fixed 20-slot, bounded ephemeral room history. No new background service.
 // Old clients continue their latest-per-sender chat; history is best effort.
-export const HISTORY_LIMIT=20,HISTORY_AGE_MS=1200000;
+export const HISTORY_LIMIT=20,HISTORY_AGE_MS=600000;
 const QUERY_MARGIN=0,MAX_ATTEMPTS=3;
 export function within(p,ms=1500){let timer;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('History timeout')),ms)})]).finally(()=>clearTimeout(timer))}
 export const messageId=(uid,at)=>String(uid)+':'+String(at);
@@ -40,9 +40,9 @@ export class RoomHistory {
   if(!db?.get||!Number.isFinite(m?.at))return false;
   const payload={uid:n.uid,name:m.name,text:m.text,at:m.at},id=messageId(n.uid,m.at),tried=new Set();
   for(let i=0;i<MAX_ATTEMPTS;i++){
-   if(n.closed||n.room!==room||!n.connected||!n.registered||n.now()-m.at>18000){n.historyReport?.('append-expired-failed',Error('Disconnected, moved, or message older than 18s before write'));return false;}
+   if(n.closed||n.room!==room||!n.connected||!n.registered||!n.canOnline()||n.now()-m.at>18000){n.historyReport?.('append-expired-failed',Error('Disconnected, moved, or message older than 18s before write'));return false;}
    let records;try{n.historyReport?.("fetch");records=await this.fetch(room);n.historyReport?.("fetch-ok:"+Object.keys(records).length)}catch(e){n.historyReport?.("fetch-failed",e);return false}
-   if(n.closed||n.room!==room||!n.connected||!n.registered||n.now()-m.at>18000){n.historyReport?.('append-expired-failed',Error('Moved, disconnected or expired after query'));return false}
+   if(n.closed||n.room!==room||!n.connected||!n.registered||!n.canOnline()||n.now()-m.at>18000){n.historyReport?.('append-expired-failed',Error('Moved, disconnected or expired after query'));return false}
    if(recentRows(records,n.now()).some(x=>x.id===id))return true;
    const order=slotOrder(records,n.now());let slot=order.find(x=>!tried.has(x));
    if(slot===undefined){tried.clear();slot=order[0]}

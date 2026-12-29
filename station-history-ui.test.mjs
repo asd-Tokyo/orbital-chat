@@ -8,14 +8,14 @@ const mockSource=`
 export class StationNetwork {
  constructor(cb){this.cb=cb;this.uid='self';this.room=null;this.now=()=>Date.now();this.attendance={start:async(mode)=>{this.mode=mode}};globalThis.testNetwork=this}
  async start(){this.cb.connection(true)}
- async move(room){this.room=room;const now=Date.now();this.cb.people({peer:{name:'Peer',avatar:16,x:0,z:2,yaw:0,at:now}});const rows=[{uid:'departed',name:'Former',text:'History in '+room,at:now-2000},{uid:'peer',name:'Peer',text:'Duplicate live',at:now-1000},{uid:'old',name:'Old',text:'Expired message',at:now-1200001}];this.cb.message('peer',{name:'Peer',text:'Duplicate live',at:now-1000});this.cb.history(room,rows);return true}
+ async move(room){this.room=room;const now=Date.now();this.cb.people({peer:{name:'Peer',avatar:16,x:0,z:2,yaw:0,at:now}});const rows=[{uid:'departed',name:'Former',text:'History in '+room,at:now-2000},{uid:'peer',name:'Peer',text:'Duplicate live',at:now-1000},{uid:'old',name:'Old',text:'Expired message',at:now-600001}];this.cb.message('peer',{name:'Peer',text:'Duplicate live',at:now-1000});this.cb.history(room,rows);return true}
  setPosition(){} async close(){} async send(){}
 }`;
 const {registerHooks}=await import('node:module');
-const hook=registerHooks({resolve(specifier,context,next){if(specifier==='./network.mjs?v=20261229r16')return {url:'data:text/javascript,'+encodeURIComponent(mockSource),shortCircuit:true};return next(specifier,context)}});
+const hook=registerHooks({resolve(specifier,context,next){if(specifier==='./network.mjs?v=20261229r17')return {url:'data:text/javascript,'+encodeURIComponent(mockSource),shortCircuit:true};return next(specifier,context)}});
 await import('./station.mjs');
 hook.deregister();
-els.nickname.value='Test';els.consent.checked=true;
+els.nickname.value='Test';els.consent.checked=true;els.archiveConsent.checked=true;
 els.loginForm.onsubmit({preventDefault(){}});
 for(let i=0;i<20&&!els.login.hidden;i++)await Promise.resolve();
 assert.equal(els.login.hidden,true);

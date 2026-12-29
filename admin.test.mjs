@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {cleanRecord,filterArchive,exportArchive,deleteUpdates,scanArchive,createAdminAPI,validUid,RETENTION_MS} from './admin.mjs';
+const now=1777000000000,record=(room,id,uid,at,text='hello')=>({room,id,uid,at,text,name:'N'+uid});
+const rows=[record('plaza','keyA','u1',now),record('room1','keyB','u2',now+1000,'<script>alert(1)</script>'),record('room1','keyC','u1',now+2000,'blue')];
+assert.equal(RETENTION_MS,2592000000);assert(validUid('De23nQGnG2aoswD3245Owyfn4tM2'));assert(!validUid('x/y'));assert.equal(cleanRecord('bad','id',rows[0]),null);assert.equal(cleanRecord('plaza','../bad',rows[0]),null);assert.equal(cleanRecord('plaza','good',{...rows[0],room:'room1'}),null);
+assert.equal(filterArchive(rows,'BLUE').length,1);assert.equal(filterArchive(rows,'u1').length,2);
+const pseudo=exportArchive(rows,false,now);
+assert(!('uid' in pseudo.records[0]));assert(!('name' in pseudo.records[0]));assert(!('id' in pseudo.records[0]));assert.equal(pseudo.records[0].participant,pseudo.records[2].participant);assert.notEqual(pseudo.records[0].participant,pseudo.records[1].participant);assert.equal(pseudo.records[1].text,rows[1].text);assert.equal(exportArchive(rows,true,now).records[0].uid,'u1');
+assert.deepEqual(Object.entries(deleteUpdates(rows)),[['archive/plaza/keyA',null],['archive/room1/keyB',null],['archive/room1/keyC',null]]);assert.throws(()=>deleteUpdates([{room:'plaza',id:'../../moderation'}]));
+const data=Array.from({length:1001},(_,i)=>({...record('plaza','key'+String(i).padStart(5,'0'),'u1',now+Math.floor(i/3)),id:'key'+String(i).padStart(5,'0')}));
+let calls=0;
+const fetchPage=async(room,from,to,cursor,count)=>{calls++;return data.filter(r=>r.room===room&&r.at>=from&&r.at<=to&&(!cursor||r.at>cursor.at||r.at===cursor.at&&r.id>cursor.id)).slice(0,count).map(v=>({id:v.id,value:v}))};
+let result=await scanArchive(fetchPage,{rooms:['plaza'],from:now,to:now+1000});assert.equal(result.rows.length,1001);assert.equal(calls,3);assert.equal(new Set(result.rows.map(r=>r.id)).size,1001);assert.equal(result.incomplete,false);
+result=await scanArchive(fetchPage,{rooms:['plaza'],from:now,to:now+1000,max:700});assert.equal(result.rows.length,700);assert.equal(result.incomplete,true);await assert.rejects(scanArchive(fetchPage,{rooms:['bad'],from:now,to:now+1000}));
+const ops=[],db={ref:(_,path='')=>path,get:async path=>({val:()=>({open:false}),forEach:()=>{}}),set:async(...args)=>ops.push(['set',...args]),remove:async(...args)=>ops.push(['remove',...args]),query:(...args)=>args,orderByChild:(...args)=>args,startAt:(...args)=>args,startAfter:(...args)=>args,endAt:(...args)=>args,limitToFirst:(...args)=>args,serverTimestamp:()=>123,update:async(...args)=>ops.push(['update',...args])};
+const a=createAdminAPI({db,database:{},auth:{signOut:async()=>{}},au:{}});await a.setOpen(false);assert.deepEqual(ops[0],['set','moderation/control',{open:false,at:123}]);await a.block('u1');await a.unblock('u1');await assert.rejects(a.block('x/y'));await a.purge(rows);assert.equal(ops[3][0],'update');assert.equal(ops[3][1],'');assert.equal(ops[3][2]['archive/plaza/keyA'],null);
+console.log('admin pure tests: PASS (validation, pseudonymization, filtering, safe deletes, bounded timestamp+key pagination, and admin mutation paths)');

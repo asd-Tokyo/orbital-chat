@@ -14,7 +14,7 @@ ORBITAL is a prototype public chat station, not a private messaging or supervise
 
 `node security-static.test.mjs` evaluates the actual expressions against a local snapshot stand-in (81 logic checks; it is not an emulator).
 
-`security-emulator.test.mjs` was run against Firebase Database Emulator 4.11.2 using Firebase CLI 14.20.0 and OpenJDK 21, passing 111 access/validation/disconnect-cleanup tests for the 16-avatar release. The subsequent ID 16 addition passes 81 static checks; the expanded 113-case emulator fixture has not yet been rerun. These tests use only a `demo-orbital-rules` emulator project, not production. Install the Firebase testing SDKs and run against an already running local RTDB emulator:
+`security-emulator.test.mjs` was run against Firebase Database Emulator 4.11.2 using Firebase CLI 14.20.0 and OpenJDK 21, passing 113 access/validation/disconnect-cleanup tests for all 17 avatar IDs; ID 17 and fractional IDs were rejected. These tests use only a `demo-orbital-rules` emulator project, not production. Install the Firebase testing SDKs and run against an already running local RTDB emulator:
 
 ```sh
 npm install --no-save @firebase/rules-unit-testing firebase

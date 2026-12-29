@@ -4,3 +4,5 @@
 
 .person .mute{padding:2px 5px;font-size:10px;margin-left:5px}#view:focus{outline:none}#view:focus-visible{outline:1px solid #69f5da;outline-offset:-1px}
 .avatarOption{width:48px;height:56px;padding:2px;display:grid;place-items:center}.avatarOption img{max-width:40px;max-height:48px;image-rendering:pixelated;pointer-events:none}
+
+.galleryLink{display:flex;flex-direction:column;gap:3px;padding:13px 14px;border:1px solid #79d5ba;border-radius:6px;background:linear-gradient(135deg,#2b5960,#20404e);color:#e1fff3;text-decoration:none;outline-offset:3px}.galleryLink b{font-size:17px}.galleryLink small{color:#c5e9db!important}.galleryLink:hover,.galleryLink:focus-visible{background:#346d6b}.avatarLabel strong{color:var(--accent)}

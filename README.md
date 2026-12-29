@@ -53,3 +53,9 @@
 世界構造の回帰試験: `node world-smoke.test.mjs`（424床タイルの連結、6入口/復帰地点、10万回ランダム歩行、視線・船外境界）。BGMの初期ONと保存済みミュートを区別するには `node station-smoke.test.mjs` と `node station-smoke.test.mjs --saved-muted` を実行します。
 
 ピンクのブタは当時のアバターのモチーフを参考にした新規の独立描画です（タキシードなし、元画像の転用なし）。
+
+## 3Dアバター展示室
+
+入場画面の「3Dアバター展示室へ」を選ぶと、17種のオリジナルアバターを壁の額絵として見て回れます。WASD／矢印・マウスドラッグまたは画面の方向ボタンで移動し、絵をクリックまたは近くでEを押して選択します。「決定して入場画面へ」で選択を引き継ぎます。展示室はFirebase接続やチャット認証を行いません。入場画面の直接選択も引き続き利用できます。
+
+展示室の回帰試験： `node gallery-smoke.test.mjs`、`node gallery-smoke.test.mjs --blocked`、`node gallery-smoke.test.mjs --mobile`、`node avatar-choice.test.mjs`、`node station-smoke.test.mjs --returned-avatar`。Canvas実描画+DOM模擬で検証し、実機ブラウザでの公開版テストとは区別します。

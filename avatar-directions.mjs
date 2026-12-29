@@ -1,5 +1,5 @@
 // Original 8-direction billboard sprites. The gallery portrait remains unchanged.
-import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r15';
+import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r16';
 const TAU=Math.PI*2;
 const validId=id=>Number.isInteger(id)&&id>=0&&id<AVATARS.length?id:0;
 const validView=view=>Number.isInteger(view)?((view%8)+8)%8:0;

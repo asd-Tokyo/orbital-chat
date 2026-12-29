@@ -1,12 +1,12 @@
-import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r15';
-import {START,LIMIT,ISLANDS,PORTRAITS,buildGallery,moveWalk,visiblePortrait} from './gallery-layout.mjs?v=20261229r15';
-import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r15';
+import {AVATARS,paintCharacter} from './avatars.mjs?v=20261229r16';
+import {START,LIMIT,ISLANDS,PORTRAITS,buildGallery,moveWalk,visiblePortrait} from './gallery-layout.mjs?v=20261229r16';
+import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261229r16';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),state={...START,selected:0,last:0},keys=new Set(),sprites=[],frames=[],faces=[];
-import {setupPopulation,populationText} from './population.mjs?v=20261229r15';
+import {setupPopulation,populationText} from './population.mjs?v=20261229r16';
 const galleryAttendance=setupPopulation((counts,status)=>{$('galleryPopulation').textContent=status==='loading'?'全体人数：確認中…':populationText(counts)});galleryAttendance.start();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 let storage;try{storage=sessionStorage}catch{}
-state.selected=loadAvatarChoice(location.search||'',storage);const initialSelected=state.selected;$('cancel').href='./?v=20261229r15&entry=1&avatar='+initialSelected;
+state.selected=loadAvatarChoice(location.search||'',storage);const initialSelected=state.selected;$('cancel').href='./?v=20261229r16&entry=1&avatar='+initialSelected;
 for(let i=0;i<AVATARS.length;i++){const c=document.createElement('canvas');c.width=64;c.height=80;paintCharacter(c.getContext('2d'),i);sprites.push(c)}
 function face(v,c,s='#46566c'){const centre=[0,1,2].map(i=>v.reduce((n,p)=>n+p[i],0)/v.length),radius=Math.max(...v.map(p=>Math.hypot(p[0]-centre[0],p[1]-centre[1],p[2]-centre[2])));faces.push({v,c,s,centre,radius})}function floor(x0,z0,x1,z1,y,c){face([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],c)}
 function card(x,z,rot,id){frames.push({x,z,rot,id,c:AVATARS[id][0]})}
@@ -34,7 +34,7 @@ function render(){viewC=Math.cos(state.yaw);viewS=Math.sin(state.yaw);const r=ca
 function select(id){if(!AVATARS[id])return;state.selected=id;const c=$('preview').getContext('2d');c.clearRect(0,0,64,80);paintCharacter(c,id);$('selected').textContent=AVATARS[id][2];$('status').textContent='選択中：'+AVATARS[id][2];}
 function near(){return frames.map(f=>[f,Math.hypot(f.x-state.x,f.z-state.z),tx([f.x,1.65,f.z])]).filter(([f,d,q])=>visiblePortrait(state,f)&&d<3.8&&q[2]>.2&&Math.abs(q[0])<q[2]*1.4).sort((a,b)=>a[1]-b[1])[0]?.[0]}
 function choose(){const f=near();if(f)select(f.id);else $('status').textContent='展示の近くに移動するか、絵をクリックしてください。'}
-$('choose').onclick=choose;$('confirm').onclick=()=>{saveAvatarChoice(state.selected,storage);location.href='./?v=20261229r15&entry=1&avatar='+state.selected}
+$('choose').onclick=choose;$('confirm').onclick=()=>{saveAvatarChoice(state.selected,storage);location.href='./?v=20261229r16&entry=1&avatar='+state.selected}
 document.addEventListener('keydown',e=>{if(e.target?.matches?.('button,input,select,a'))return;if(e.code==='KeyE'&&!e.repeat){choose();e.preventDefault();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){keys.add(e.code);e.preventDefault()}});document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete(b.dataset.key))}
 let drag=null;canvas.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.focus()};canvas.onpointermove=e=>{if(drag?.id!==e.pointerId)return;state.yaw=wrap(state.yaw+(e.clientX-drag.x)*.006);drag.x=e.clientX;drag.y=e.clientY};

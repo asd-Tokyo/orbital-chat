@@ -1,7 +1,7 @@
-import {isRoomId} from './room-model.mjs?v=20261229r15';
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r15';
-import {Attendance} from './population.mjs?v=20261229r15';
-import {RoomHistory,messageId,within} from './room-history.mjs?v=20261229r15';
+import {isRoomId} from './room-model.mjs?v=20261229r16';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r16';
+import {Attendance} from './population.mjs?v=20261229r16';
+import {RoomHistory,messageId,within} from './room-history.mjs?v=20261229r16';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export class StationNetwork {
  constructor(callbacks){this.cb=callbacks;this.uid='';this.room=null;this.profile=null;this.pos=null;this.connected=false;this.subs=[];this.removals=[];this.heartbeat=null;this.motion=null;this.closed=false;this.busy=false;this.positionWrite=null;this.lastPresence=0;this.registered=false;this.watchGeneration=0;this.attendance=new Attendance(this);this.history=new RoomHistory(this);this.historyState={stage:'idle',detail:''};this.ownCanonical=null;this.lastCanonAt=null;}

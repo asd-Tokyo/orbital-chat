@@ -8,8 +8,8 @@ const roomOf=uid=>data.get('membership/'+uid)?.room;
 function rows(prefix){return Object.fromEntries([...data].filter(([k])=>k.startsWith(prefix+'/')&&k.slice(prefix.length+1).indexOf('/')===-1).map(([k,v])=>[k.slice(prefix.length+1),structuredClone(v)]))}
 function emit(path){for(const w of [...watchers])if(path.startsWith(w.path+'/')&&roomOf(w.uid)===w.path.split('/')[1])w.cb({val:()=>rows(w.path)})}
 function sdk(uid){return {ref:(_,p)=>p,serverTimestamp:now,query:(path,...args)=>({path,args}),orderByChild:v=>['order',v],startAt:v=>['start',v],limitToLast:v=>['limit',v],onDisconnect:()=>({remove:async()=>{},cancel:async()=>{}}),
- async get(q){if(typeof q==='string'){assert.equal(q.split('/').at(-1),uid);assert.equal(q.split('/')[1],roomOf(uid));return{val:()=>data.get(q)||null}}
- const [ord,start,lim]=q.args;assert.deepEqual(ord,['order','at']);assert.equal(start[0],'start');assert(start[1]>=now()-HISTORY_AGE_MS);assert.deepEqual(lim,['limit',20]);assert.equal(q.path.split('/')[1],roomOf(uid));return {val:()=>Object.fromEntries(Object.entries(rows(q.path)).filter(([,m])=>m.at>=start[1]).sort((a,b)=>a[1].at-b[1].at).slice(-20))}},
+ async get(q){assert.equal(typeof q,'string','no collection query');const [_,room,kind,key]=q.split('/');assert.equal(room,roomOf(uid));if(kind==='history'){assert(/^([0-9]|1[0-9])$/.test(key),'only 20 direct slots');const v=data.get(q);if(v&&v.at<now()-HISTORY_AGE_MS)throw Object.assign(Error('Permission denied'),{code:'PERMISSION_DENIED'});return {val:()=>v||null}}assert.equal(key,uid);return{val:()=>data.get(q)||null}},
+
  async set(path,v){const parts=path.split('/');if(parts[2]==='history'){await Promise.resolve();const room=parts[1],slot=parts[3];assert.equal(room,roomOf(uid));assert(Number(slot)>=0&&Number(slot)<20);assert.equal(v.uid,uid);assert.deepEqual(({name:v.name,text:v.text,at:v.at}),data.get('rooms/'+room+'/messages/'+uid));const old=rows('rooms/'+room+'/history'),record=old[slot];if(Object.values(old).some(m=>m.uid===uid&&v.at<m.at+1000))throw Error('replay/throttle');if(record&&record.at>=now()-1198000&&(Object.keys(old).length<20||Object.values(old).some(m=>m.at<record.at)))throw Error('contention');data.set(path,structuredClone(v));historyWrites.push([room,slot,v.text]);return}
  assert.ok(path.endsWith('/'+uid));if(parts[2]==='messages'){assert.equal(parts[1],roomOf(uid));const prior=data.get(path);if(prior&&v.at<prior.at+1000)throw Error('throttle')};data.set(path,structuredClone(v));emit(path)},
  async remove(path){assert(path.endsWith('/'+uid));data.delete(path);emit(path)},
@@ -28,6 +28,8 @@ await c.move('room1a',pos);assert.deepEqual(events.gamma.history.at(-1),['room1a
 await a.close();await b.close();assert.equal(Object.keys(rows('rooms/plaza/history')).length,20,'exit preserves only bounded ring');
 t+=HISTORY_AGE_MS+2000;await c.move('plaza',pos);assert.deepEqual(events.gamma.history.at(-1),['plaza',[]],'expired messages never loaded');
 t+=1250;await c.send('fresh after expiry');assert.equal(recentRows(rows('rooms/plaza/history'),t).length,1);assert.equal(Object.keys(rows('rooms/plaza/history')).length,20);
+const orig=c.dbm.get;c.dbm.get=async q=>{if(q.endsWith('/history/4'))throw Error('Network disconnected');return orig(q)};
+await assert.rejects(c.history.fetch('plaza'),/Network disconnected/,'non-permission errors not falsely treated as vacant');c.dbm.get=orig;
 await c.close();assert.equal(watchers.size,0);
 console.log('Room history mock PASS: rolling 20 of 25, concurrent send contention, history/load once, live IDs, room isolated, exit retained bounded, expiry/no reload, overwrite expired, cleanup.',historyWrites.length,'writes');
 

@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';import {StationNetwork} from './network.mjs';
+globalThis.document={removeEventListener(){}};
+const data=new Map(),watchers=new Set(),disconnects=new Map(),errors=[],events={};
+const now=()=>Date.now(),roomOf=uid=>data.get('membership/'+uid)?.room;
+function snapshot(prefix){const found={};for(const [k,v] of data)if(k.startsWith(prefix+'/')&&k.slice(prefix.length+1).split('/').length===1)found[k.slice(prefix.length+1)]=structuredClone(v);return Object.keys(found).length?found:null}
+function emit(path){for(const w of [...watchers])if(path.startsWith(w.path+'/')&&roomOf(w.uid)===w.path.split('/')[1])w.cb({val:()=>snapshot(w.path)})}
+function sdk(uid){return{
+ ref:(_,p)=>p,serverTimestamp:now,query:(path,...args)=>({path,args}),orderByChild:v=>['order',v],limitToLast:v=>['limit',v],
+ onDisconnect(path){return {remove:async()=>{if(disconnects.has(uid+'fail'))throw Error('registration failed');disconnects.set(uid+':'+path,path)},cancel:async()=>disconnects.delete(uid+':'+path)}},
+ async set(path,v){assert.ok(path.endsWith('/'+uid),'own write');if(path.includes('/people/')||path.includes('/messages/'))assert.equal(roomOf(uid),path.split('/')[1],'room membership');data.set(path,structuredClone(v));emit(path)},
+ async remove(path){assert.ok(path.endsWith('/'+uid),'own remove');data.delete(path);emit(path)},
+ onValue(q,cb){assert.deepEqual(q.args,[['order','at'],['limit',100]],'bounded ordered queries');assert.equal(roomOf(uid),q.path.split('/')[1]);const w={path:q.path,uid,cb};watchers.add(w);cb({val:()=>snapshot(q.path)});return()=>watchers.delete(w)}
+}}
+function participant(uid){events[uid]={people:[],messages:[]};const n=new StationNetwork({people:p=>events[uid].people.push(p),message:(u,m)=>events[uid].messages.push([u,m]),connection(){},error:e=>errors.push(e)});Object.assign(n,{dbm:sdk(uid),uid,db:{},profile:{name:uid,avatar:0},connected:true});return n}
+const a=participant('alpha'),b=participant('beta');assert.equal(await a.move('plaza',{x:0,z:0,yaw:0}),true);assert.equal(await b.move('plaza',{x:2,z:0,yaw:0}),true);
+assert.equal(roomOf('alpha'),'plaza');assert.equal(roomOf('beta'),'plaza');assert.ok(events.alpha.people.at(-1).beta);assert.ok(events.beta.people.at(-1).alpha);assert.equal(a.registered,true);assert.equal(disconnects.size,6);
+await a.send('Hello!');assert.equal(events.alpha.messages.at(-1)[1].text,'Hello!');assert.equal(events.beta.messages.at(-1)[1].text,'Hello!');
+const oldCallback=[...watchers].find(w=>w.uid==='beta'&&w.path.endsWith('/messages')).cb;assert.equal(await b.move('room3',{x:0,z:5,yaw:0}),true);assert.equal(roomOf('beta'),'room3');assert.equal(data.has('rooms/plaza/people/beta'),false);assert.equal(data.has('rooms/plaza/messages/beta'),false);
+const bm=events.beta.messages.length,am=events.alpha.messages.length;await a.send('Plaza only');assert.equal(events.beta.messages.length,bm);oldCallback({val:()=>({alpha:{text:'stale',name:'alpha',at:Date.now()+100}})});assert.equal(events.beta.messages.length,bm,'old callback ignored');await b.send('Room 3 only');assert.equal(events.alpha.messages.length,am+1,'room isolated');assert.equal(events.beta.messages.at(-1)[1].text,'Room 3 only');
+b.connected=false;b.registered=false;await assert.rejects(b.send('Offline'));b.connected=true;disconnects.set('betafail',true);await assert.rejects(b.reconnect());assert.equal(b.registered,false);await assert.rejects(b.send('No registration'));disconnects.delete('betafail');await b.renew();assert.equal(b.registered,true);
+b.setPosition({x:2,z:3,yaw:.1});await Promise.all([b.publish(),b.renew()]);assert.deepEqual(data.get('rooms/room3/people/beta').x,2);await b.close();assert.equal(roomOf('beta'),undefined);assert.equal(data.has('rooms/room3/messages/beta'),false);await a.close();assert.equal(data.size,0);assert.equal(watchers.size,0);assert.equal(disconnects.size,0);assert.equal(errors.length,0);console.log('Network adapter mock: 2 users, same-room chat, room isolation, stale callback protection, disconnect registration, failed reconnect send guard, heartbeat, serialized position, cleanup passed.');

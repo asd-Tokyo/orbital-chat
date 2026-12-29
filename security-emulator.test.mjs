@@ -55,7 +55,7 @@ try {
   await fail(set(person(a,'private','a'),presence()));
   await fail(set(person(a,'plaza','a'),presence('',{})));
   await fail(set(person(a,'plaza','a'),presence('a'.repeat(25))));
-  await fail(set(person(a,'plaza','a'),presence('pilot',{avatar:17})));
+  await fail(set(person(a,'plaza','a'),presence('pilot',{avatar:37})));
   await fail(set(person(a,'plaza','a'),presence('pilot',{avatar:2.5})));
   await fail(set(person(a,'plaza','a'),presence('pilot',{x:101})));
   await fail(set(person(a,'plaza','a'),presence('pilot',{z:-101})));
@@ -63,7 +63,7 @@ try {
   await fail(set(person(a,'plaza','a'),presence('pilot',{at:Date.now()+100000})));
   await fail(set(person(a,'plaza','a'),presence('pilot',{secret:'no'})));
   await fail(set(msg(a,'plaza','a'),message()));
-  for(let i=0;i<17;i++){await pass(set(person(a,'plaza','a'),presence('pilot',{avatar:i})));await pass(remove(person(a,'plaza','a')));}
+  for(let i=0;i<37;i++){await pass(set(person(a,'plaza','a'),presence('pilot',{avatar:i})));await pass(remove(person(a,'plaza','a')));}
   await pass(set(person(a,'plaza','a'),presence()));
   await pass(set(person(b,'room1','b'),presence('moon')));
   await fail(set(person(a,'plaza','a'),presence('pilot',{at:Date.now()-100000})));

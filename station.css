@@ -7,24 +7,41 @@
 
 .galleryLink{display:flex;flex-direction:column;gap:3px;padding:13px 14px;border:1px solid #79d5ba;border-radius:6px;background:linear-gradient(135deg,#2b5960,#20404e);color:#e1fff3;text-decoration:none;outline-offset:3px}.galleryLink b{font-size:17px}.galleryLink small{color:#c5e9db!important}.galleryLink:hover,.galleryLink:focus-visible{background:#346d6b}.avatarLabel strong{color:var(--accent)}
 
-/* Chat history expands in-place, never into a modal that hides movement or input. */
+/* Chat history resizes vertically; the stage's horizontal width is never changed. */
 .chatTools{flex-wrap:wrap}.chatTools label{white-space:nowrap}.chatTools #expandChat{margin-left:auto;white-space:nowrap}.chatTools #clearChat{margin-left:0;white-space:nowrap}
 #expandChat[aria-expanded=true]{background:#2a585e;border-color:var(--accent);color:#c9ffed}
-#stationLayout.chat-expanded{grid-template-columns:minmax(0,1fr) minmax(330px,min(48vw,680px))}
-#stationLayout.chat-expanded #chatLog{min-height:150px;flex:1}
-#stationLayout.chat-expanded .side{gap:5px}
-#stationLayout.chat-expanded #roster{max-height:74px}
 .quickAvatar{border:1px solid #365368;border-radius:5px;padding:7px}.quickAvatar summary{cursor:pointer;color:#a9c6ce;font-size:12px}.quickAvatar #avatarPicker{margin-top:7px}
 @media(pointer:coarse),(max-width:800px){
- #stationLayout.chat-expanded{grid-template-columns:1fr;grid-template-rows:minmax(150px,32%) minmax(0,1fr)}
- #stationLayout.chat-expanded #chatLog{min-height:130px}
- #stationLayout.chat-expanded #chatForm{position:sticky;bottom:0;background:var(--panel);padding:3px 0;z-index:2}
  .chatTools #expandChat,.chatTools #clearChat{min-height:32px}
-}
-@media(orientation:landscape) and (max-height:600px){
- #stationLayout.chat-expanded{grid-template-columns:minmax(0,1fr) minmax(260px,46vw);grid-template-rows:1fr}
- #stationLayout.chat-expanded #chatLog{min-height:100px}
 }
 .annexDetails{grid-column:1/-1;border:1px solid #36566b;background:#122737;border-radius:5px;padding:5px}.annexDetails summary{cursor:pointer;color:#a9e3d9;font-size:12px}
 .annexOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding-top:5px}.roomList .annexOptions button:first-child{grid-column:auto}.roomList .annexOptions button{font-size:11px;padding:5px}
 @media(pointer:coarse),(max-width:800px){.annexOptions{grid-template-columns:repeat(3,minmax(0,1fr))}.annexDetails summary{font-size:11px}.annexOptions button{min-height:29px}}
+
+/* Independent scrolling directory and vertically adjustable chat panel. */
+.side{display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.roomPanel{display:flex;flex-direction:column;gap:7px;flex:1 1 0;min-height:24px;overflow:auto;overscroll-behavior:contain;padding-right:2px}
+.roomPanel:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.roomPanel>*{flex:none}
+.chatPanel{display:flex;flex-direction:column;min-height:0;flex:0 0 var(--chat-height,clamp(170px,56%,520px));max-height:calc(100% - 32px);gap:6px;overflow:auto;overscroll-behavior:contain}
+.chatPanel>.sectionTitle,.chatPanel>.chatTools,#chatForm,#chatStatus{flex:none}
+.chatPanel #chatLog{flex:1 1 0;min-height:0;overscroll-behavior:contain}
+.chatPanel #chatForm{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:1px 0}
+.chatResize{display:flex;align-items:center;justify-content:center;gap:5px;flex:none;height:24px;cursor:ns-resize;touch-action:none;user-select:none;border:1px solid #456c80;border-radius:4px;color:#b7e7e1;background:#203b50;font-size:11px;line-height:1;outline-offset:1px}
+.chatResize span:first-child{font-size:17px;color:var(--accent)}
+.chatResize:focus-visible,.chatResize:hover{outline:2px solid var(--accent);background:#30536a}
+.chatResize:active{background:#3d6678}
+@media(pointer:coarse),(max-width:800px){
+ #stationLayout{grid-template-rows:minmax(0,1fr) var(--mobile-side-height,max(48%,220px))}
+ .side{display:flex;gap:5px}
+ .roomPanel{gap:4px}
+ .chatPanel{gap:4px;flex-basis:var(--chat-height,clamp(155px,68%,380px));max-height:calc(100% - 30px)}
+ .chatResize{height:32px;font-size:11px}
+ .chatPanel #chatForm input,.chatPanel #chatForm button{padding:6px 8px}
+ .chatPanel #chatStatus{font-size:10px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #stationLayout{grid-template-rows:minmax(0,1fr)}
+ .chatPanel{flex-basis:var(--chat-height,clamp(150px,58%,380px))}
+}
+@media(max-height:380px){.chatPanel #chatStatus{display:none}.chatResize{height:22px}.chatPanel>.sectionTitle{padding-bottom:2px}}

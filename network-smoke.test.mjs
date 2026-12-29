@@ -12,8 +12,8 @@ function sdk(uid){return{
  onValue(q,cb){assert.deepEqual(q.args,[['order','at'],['limit',100]],'bounded ordered queries');assert.equal(roomOf(uid),q.path.split('/')[1]);const w={path:q.path,uid,cb};watchers.add(w);cb({val:()=>snapshot(q.path)});return()=>watchers.delete(w)}
 }}
 function participant(uid){events[uid]={people:[],messages:[]};const n=new StationNetwork({people:p=>events[uid].people.push(p),message:(u,m)=>events[uid].messages.push([u,m]),connection(){},error:e=>errors.push(e)});Object.assign(n,{dbm:sdk(uid),uid,db:{},profile:{name:uid,avatar:0},connected:true});return n}
-const a=participant('alpha'),b=participant('beta');assert.equal(await a.move('plaza',{x:0,z:0,yaw:0}),true);assert.equal(await b.move('plaza',{x:2,z:0,yaw:0}),true);
-assert.equal(roomOf('alpha'),'plaza');assert.equal(roomOf('beta'),'plaza');assert.ok(events.alpha.people.at(-1).beta);assert.ok(events.beta.people.at(-1).alpha);assert.equal(a.registered,true);assert.equal(disconnects.size,6);
+const a=participant('alpha'),b=participant('beta');a.profile.avatar=36;b.profile.avatar=27;assert.equal(await a.move('plaza',{x:0,z:0,yaw:0}),true);assert.equal(await b.move('plaza',{x:2,z:0,yaw:0}),true);
+assert.equal(roomOf('alpha'),'plaza');assert.equal(roomOf('beta'),'plaza');assert.ok(events.alpha.people.at(-1).beta);assert.ok(events.beta.people.at(-1).alpha);assert.equal(events.alpha.people.at(-1).beta.avatar,27);assert.equal(events.beta.people.at(-1).alpha.avatar,36);assert.equal(a.registered,true);assert.equal(disconnects.size,6);
 await a.send('Hello!');assert.equal(events.alpha.messages.at(-1)[1].text,'Hello!');assert.equal(events.beta.messages.at(-1)[1].text,'Hello!');
 // Firebase can report a local estimated serverTimestamp, then its corrected value.
 const ownWatcher=[...watchers].find(w=>w.uid==='alpha'&&w.path.endsWith('/messages'));

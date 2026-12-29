@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const VERSION='20261229r7';
+const read=f=>fs.readFileSync(new URL(f,import.meta.url),'utf8');
+const files=['index.html','gallery.html','privacy.html','station.mjs','network.mjs','avatar-choice.mjs','gallery.mjs'];
+for(const file of files){
+ const src=read('./'+file);
+ assert(!src.includes('20261229r6'),file+' stale r6 link');
+ const links=[...src.matchAll(/(?:src|href)=["'](\.\/[^"'#\s]+)["']|from\s+['"](\.\/[^'"]+)['"]/g)].map(m=>m[1]||m[2]);
+ for(const href of links){
+  const raw=href.split('?')[0];if(!/\.(?:mjs|css|html)$/.test(raw)||raw.endsWith('BGM_CREDITS.md')) continue;
+  assert(href.includes('?v='+VERSION),file+' stale dependency '+href);
+  assert(fs.existsSync(new URL(raw,import.meta.url)),file+' missing '+raw);
+ }
+}
+assert(read('./station.mjs').includes('./gallery.html?v='+VERSION),'gallery entry URL');
+assert(read('./gallery.mjs').includes('./?v='+VERSION),'gallery return URL');
+console.log('Release PASS: entry, all browser module dependencies and gallery return use cache key '+VERSION+'.');

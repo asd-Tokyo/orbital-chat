@@ -1,5 +1,5 @@
 // Independent original gallery plan. Rectangular exhibit islands, glazed observation promenade.
-import {AVATARS} from "./avatars.mjs?v=20261229r12";
+import {AVATARS} from "./avatars.mjs?v=20261229r13";
 const BAY_SIZE=20,EXTRA_BAYS=Math.ceil(Math.max(0,AVATARS.length-17)/BAY_SIZE);
 export const LIMIT={x:15,z:14,minZ:-14-20*EXTRA_BAYS,maxZ:14};
 export const ISLANDS=[{x0:-5,x1:5,z0:-2,z1:2},{x0:-11,x1:-7,z0:-8,z1:-4}];
@@ -47,4 +47,5 @@ export function buildGallery({face,floor,wall}){
  box(0,LIMIT.minZ-16,25,.65,2.2,.65,'#7595a2','#435e73','#b1c1c4');box(29,-1,.6,20,1.6,.6,'#7595a2','#435e73','#b1c1c4');
  for(const x of [-16,-12,12,16])for(let i=0;i<3;i++)box(x,LIMIT.minZ-13,3.1,.18,i*1.25+.2,1.0,'#254b79','#3b6493','#6b98c6')
 }
+
 

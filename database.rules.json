@@ -82,7 +82,7 @@
       ],
       "$uid": {
         ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && (!newData.exists() || ((!data.exists() || newData.child('at').val() >= data.child('at').val() + 1000) && (newData.child('mode').val() === 'solo' || (newData.child('mode').val() === 'online' && root.child('membership').child(auth.uid).child('at').val() >= now - 45000))))",
-        ".validate": "newData.hasChildren(['mode','at'])",
+        ".validate": "newData.hasChildren(['mode','at']) && (newData.child('mode').val() === 'online' || !newData.child('room').exists())",
         "mode": {
           ".validate": "newData.val() === 'online' || newData.val() === 'solo'"
         },
@@ -91,6 +91,9 @@
         },
         "$other": {
           ".validate": false
+        },
+        "room": {
+          ".validate": "newData.isString() && newData.val() === root.child('membership').child(auth.uid).child('room').val()"
         }
       }
     }

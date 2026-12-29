@@ -1,5 +1,5 @@
 // Original procedural annex interiors. No historical bitmap, geometry or logo is used.
-import {getRoom} from './room-model.mjs?v=20261229r13';
+import {getRoom} from './room-model.mjs?v=20261229r14';
 const styles={
  pop:{floor:['#dbbd64','#b46d83','#77b8b8'],wall:['#e3d3aa','#cf9fb4'],ceil:['#6585b3','#a09cc6'],trim:'#fcdf9b'},
  cocoa:{floor:['#b67b6e','#a56762'],wall:['#b8a5ba','#c7b8b4'],ceil:['#8b91bc','#a0add1'],trim:'#754a49',sky:true},
@@ -58,5 +58,6 @@ export function annexGeometry(room,{face,plane,quad,box,labels,prism}){
  if(t==='stars'){orb(-3,3,-26,5,'#4277ad','#6797bd',30);for(let i=0;i<12;i++){const x=-5+i*.85,y=1.9+i%3*.8;orb(x,y,-25.9,.38,'#81aa8c','#98b59b',7)}for(const x of [-8.7,8.7])for(const z of [-6,0,6])lantern(x,z,'#91b7d9')}
  labels.push({x:0,z:-8.7,y:open?1.2:4.15,text:desc.name,color:desc.c,max:28});
 }
+
 
 

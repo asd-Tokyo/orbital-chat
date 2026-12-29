@@ -1,5 +1,5 @@
 // Independent original gallery plan. Rectangular exhibit islands, glazed observation promenade.
-import {AVATARS} from "./avatars.mjs?v=20261229r13";
+import {AVATARS} from "./avatars.mjs?v=20261229r14";
 const BAY_SIZE=20,EXTRA_BAYS=Math.ceil(Math.max(0,AVATARS.length-17)/BAY_SIZE);
 export const LIMIT={x:15,z:14,minZ:-14-20*EXTRA_BAYS,maxZ:14};
 export const ISLANDS=[{x0:-5,x1:5,z0:-2,z1:2},{x0:-11,x1:-7,z0:-8,z1:-4}];
@@ -13,7 +13,7 @@ const BASE=[
  card(12,-14.94,4,Math.PI/2,1,0),card(13,-14.94,8,Math.PI/2,1,0),
  card(14,-8,13.94,Math.PI,0,-1),card(15,0,13.94,Math.PI,0,-1),card(16,8,13.94,Math.PI,0,-1)
 ];
-// New bays extend north without moving any of the seventeen original exhibits.
+// New bays extend north. Display positions are stable; the entry row uses the requested three portraits.
 const added=[];
 for(let bay=0;bay<EXTRA_BAYS;bay++){
  const shift=-20*bay;
@@ -26,7 +26,8 @@ for(let bay=0;bay<EXTRA_BAYS;bay++){
  }
  for(const z of [-16.5,-21.5,-26.5,-31.5])added.push([-14.94,z+shift,Math.PI/2,1,0]);
 }
-export const PORTRAITS=[...BASE,...added.slice(0,Math.max(0,AVATARS.length-BASE.length)).map((p,i)=>card(BASE.length+i,...p))];
+const FRONT_SWAPS=new Map([[0,15],[15,0],[2,16],[16,2],[1,20],[20,1]]);
+export const PORTRAITS=[...BASE,...added.slice(0,Math.max(0,AVATARS.length-BASE.length)).map((p,i)=>card(BASE.length+i,...p))].map(p=>({...p,id:FRONT_SWAPS.get(p.id)??p.id}));
 export function canWalk(x,z,r=.3){return Math.abs(x)<=LIMIT.x-r&&z>=LIMIT.minZ+r&&z<=LIMIT.maxZ-r&&!ISLANDS.some(a=>x>a.x0-r&&x<a.x1+r&&z>a.z0-r&&z<a.z1+r)}
 export function moveWalk(x,z,dx,dz){const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));for(let i=0;i<n;i++){const a=dx/n,b=dz/n;if(canWalk(x+a,z+b)){x+=a;z+=b}else{if(canWalk(x+a,z))x+=a;if(canWalk(x,z+b))z+=b}}return{x,z}}
 function crossesRect(x,z,qx,qz,a){let t0=0,t1=1;for(const [p,d,min,max] of [[x,qx-x,a.x0,a.x1],[z,qz-z,a.z0,a.z1]]){if(Math.abs(d)<1e-9){if(p<min||p>max)return false;continue}const tA=(min-p)/d,tB=(max-p)/d;t0=Math.max(t0,Math.min(tA,tB));t1=Math.min(t1,Math.max(tA,tB));if(t0>t1)return false}return t0<.999&&t1>.001}
@@ -47,5 +48,6 @@ export function buildGallery({face,floor,wall}){
  box(0,LIMIT.minZ-16,25,.65,2.2,.65,'#7595a2','#435e73','#b1c1c4');box(29,-1,.6,20,1.6,.6,'#7595a2','#435e73','#b1c1c4');
  for(const x of [-16,-12,12,16])for(let i=0;i<3;i++)box(x,LIMIT.minZ-13,3.1,.18,i*1.25+.2,1.0,'#254b79','#3b6493','#6b98c6')
 }
+
 
 

@@ -1,6 +1,6 @@
 // Anonymous count-only attendance. No nickname, chat, exact position, or cumulative log.
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r13';
-import {ROOMS,isRoomId} from './room-model.mjs?v=20261229r13';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r14';
+import {ROOMS,isRoomId} from './room-model.mjs?v=20261229r14';
 export const TTL=45000, POLL=10000;
 export function countPopulation(records,now=Date.now()){
  let online=0,solo=0,unknown=0;const rooms=Object.fromEntries(ROOMS.map(r=>[r.id,0]));
@@ -51,6 +51,7 @@ export class Attendance {
  disconnected(){this.handle=null;this.last=0;this.lastRoom=null}
  async close(){const n=this.net;this.mode=null;if(this.writing&&n.connected)await this.writing.catch(()=>{});if(n.connected&&n.uid){try{await n.dbm.remove(n.ref('population/'+n.uid));await this.handle?.cancel()}catch{}}this.handle=null;this.lastRoom=null;this.last=0}
 }
+
 
 
 

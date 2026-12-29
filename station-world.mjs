@@ -1,4 +1,4 @@
-import {isAnnex,parentOf,childrenOf} from './room-model.mjs?v=20261229r18';
+import {isAnnex,parentOf,childrenOf} from './room-model.mjs?v=20261230r19';
 // ORBITAL original architecture: circular indoor hub, six radial door pairs,
 // six descending stair passages, lower panoramic orbital corridor and one exterior spur.
 const TAU=2*Math.PI,HUB_R=12,RING_IN=20,RING_OUT=28,LOW=-1.2;

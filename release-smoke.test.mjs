@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const VERSION='20261229r18';
+const VERSION='20261230r19';
 const read=f=>fs.readFileSync(new URL(f,import.meta.url),'utf8');
 const files=['index.html','gallery.html','privacy.html','station.mjs','network.mjs','avatar-choice.mjs','gallery.mjs','entry-point.mjs','door-transition.mjs','station-world.mjs','room-model.mjs','annex-world.mjs','chat-resize.mjs','gallery-layout.mjs','population.mjs','avatar-directions.mjs','room-history.mjs','admin.html','admin.mjs'];
 for(const file of files){

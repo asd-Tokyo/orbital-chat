@@ -1,5 +1,5 @@
-import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261229r18';
-import {ROOMS,isRoomId} from './room-model.mjs?v=20261229r18';
+import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261230r19';
+import {ROOMS,isRoomId} from './room-model.mjs?v=20261230r19';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export const RETENTION_MS=30*24*60*60*1000, PAGE_SIZE=500, MAX_SCAN=10000;
 const VALID_UID=/^[A-Za-z0-9_-]{1,128}$/;
@@ -82,16 +82,20 @@ export function createAdminAPI({db,database,auth,au}){
 }
 export function mountAdmin(doc=globalThis.document,login=loginAdmin,clock=Date.now,approve=globalThis.confirm?.bind(globalThis)){
  const $=id=>doc.getElementById(id),doubleConfirm=(first,second)=>approve(first)&&approve(second),stat=(s,error=false)=>{$('status').textContent=s;$('status').dataset.error=String(error)},key=r=>r.room+'/'+r.id;
- let api=null,busy=false,shown=[],all=[],incomplete=false;const chosen=new Set();
- const buttons=['logout','shutdown','reopen','refreshControl','blockBtn','loadArchive','selectAll','download','downloadSelected','purgeSelected','purgeExpired'];
- function setBusy(v){busy=v;for(const id of buttons)$(id).disabled=v||!api;$('loginBtn').disabled=v;if(!v&&api)toggleControls(lastControl)}
+ let api=null,busy=false,shown=[],all=[],incomplete=false,fetched=false,tableVisible=false;const chosen=new Set();
+ const buttons=['logout','shutdown','reopen','refreshControl','blockBtn','loadArchive','displayArchive','displayJson','selectAll','download','downloadSelected','purgeSelected','purgeExpired'];
+ function updateArchiveButtons(){for(const id of ['displayArchive','displayJson','download'])$(id).disabled=busy||!api||!fetched;for(const id of ['selectAll','downloadSelected','purgeSelected'])$(id).disabled=busy||!api||!fetched||!tableVisible}
+ function setBusy(v){busy=v;for(const id of buttons)$(id).disabled=v||!api;$('loginBtn').disabled=v;updateArchiveButtons();if(!v&&api)toggleControls(lastControl)}
+ function hideJson(){$('jsonPreview').textContent='';$('jsonPanel').hidden=true;$('jsonInfo').textContent=''}
+ function resetViews(){fetched=false;tableVisible=false;$('archiveTable').hidden=true;$('archiveRows').replaceChildren();hideJson();updateArchiveButtons()}
  let lastControl=null;
  function toggleControls(c){lastControl=c;const el=$('openState');const state=c?.open;el.dataset.state=state===true?'open':state===false?'closed':'unknown';el.textContent=state===true?'公開中':state===false?'停止中':'未設定（停止扱い）';$('shutdown').disabled=busy||!api||state===false;$('reopen').disabled=busy||!api||state===true}
- function clearUI(){all=[];shown=[];chosen.clear();incomplete=false;$('archiveRows').replaceChildren();$('blockedList').replaceChildren();$('blockCount').textContent='';$('resultInfo').textContent='未取得';$('blockUid').value='';$('keyword').value='';$('rawExport').checked=false;$('includeExpired').checked=false;toggleControls(null)}
+ function clearUI(){all=[];shown=[];chosen.clear();incomplete=false;resetViews();$('archiveRows').replaceChildren();$('blockedList').replaceChildren();$('blockCount').textContent='';$('resultInfo').textContent='未取得';$('blockUid').value='';$('keyword').value='';$('rawExport').checked=false;$('includeExpired').checked=false;toggleControls(null)}
  async function run(fn,success){if(!api||busy)return;setBusy(true);try{await fn();if(success)stat(success)}catch(e){stat('処理に失敗しました。一部処理済みの場合があります。権限・接続を確認し、状態を更新してから再試行してください。',true)}finally{setBusy(false)}}
  function draw(){
   shown=filterArchive(all,$('keyword').value);
   $('resultInfo').textContent='取得 '+all.length+' 件 / 表示 '+shown.length+' 件 / 選択 '+shown.filter(r=>chosen.has(key(r))).length+' 件'+(incomplete?'（上限に達しました。期間・部屋を絞り直してください）':'');
+  if(!fetched||!tableVisible){$('archiveRows').replaceChildren();$('archiveTable').hidden=true;return} $('archiveTable').hidden=false;
   const frag=doc.createDocumentFragment();
   for(const r of shown){
    const tr=doc.createElement('tr'),cell=()=>{const td=doc.createElement('td');tr.append(td);return td},check=doc.createElement('input');check.type='checkbox';check.checked=chosen.has(key(r));check.setAttribute('aria-label','選択 '+humanTime(r.at)+' '+r.name);check.addEventListener('change',()=>{if(check.checked)chosen.add(key(r));else chosen.delete(key(r));$('resultInfo').textContent='取得 '+all.length+' 件 / 表示 '+shown.length+' 件 / 選択 '+shown.filter(a=>chosen.has(key(a))).length+' 件'+(incomplete?'（上限到達）':'')});cell().append(check);
@@ -108,22 +112,26 @@ export function mountAdmin(doc=globalThis.document,login=loginAdmin,clock=Date.n
  $('refreshControl').addEventListener('click',()=>void run(async()=>{toggleControls(await api.control());await refreshBlocks()},'状態を更新しました。'));
  $('blockForm').addEventListener('submit',e=>{e.preventDefault();const uid=$('blockUid').value.trim();if(!validUid(uid)){stat('有効な匿名 UID を指定してください。',true);return}if(!approve('指定の匿名 UID のオンライン利用を制限しますか？'))return;void run(async()=>{await api.block(uid);await refreshBlocks();$('blockUid').value=''},'制限しました。')});
  $('loadArchive').addEventListener('click',()=>void run(async()=>{
-  all=[];chosen.clear();incomplete=false;draw();const from=Date.parse($('from').value),to=Date.parse($('to').value),cut=clock()-RETENTION_MS;
+  all=[];chosen.clear();incomplete=false;resetViews();$('resultInfo').textContent='取得中…';const from=Date.parse($('from').value),to=Date.parse($('to').value),cut=clock()-RETENTION_MS;
   const start=$('includeExpired').checked?from:Math.max(from,cut);
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(to)||start>to)throw Error('日時範囲が無効です。');
-  const rooms=$('room').value==='all'?ROOMS.map(r=>r.id):[$('room').value];stat('ログを取得しています…');const res=await scanArchive(api.fetchPage,{rooms,from:start,to});all=res.rows;incomplete=res.incomplete;draw();stat(incomplete?'取得上限に達しました。期間・部屋を絞り直してください。':'ログを取得しました。');
+  const rooms=$('room').value==='all'?ROOMS.map(r=>r.id):[$('room').value];stat('ログを取得しています…');const res=await scanArchive(api.fetchPage,{rooms,from:start,to});all=res.rows;incomplete=res.incomplete;fetched=true;draw();updateArchiveButtons();stat(incomplete?'取得上限に達しました。期間・部屋を絞り直してください。':'ログを取得しました。');
  }));
- $('keyword').addEventListener('input',draw);
+ $('displayArchive').addEventListener('click',()=>{if(!api||busy||!fetched)return;tableVisible=true;draw();updateArchiveButtons();stat('取得済みログを表示しました。')});
+ $('displayJson').addEventListener('click',()=>{if(!api||busy||!fetched)return;hideJson();const raw=$('rawExport').checked;if(raw&&!approve('UID・表示名を含む原本JSONを画面に表示します。周囲から見られないことを確認してください。続行しますか？'))return;const content=exportArchive(shown,raw,clock());$('jsonPreview').textContent=JSON.stringify(content,null,2);$('jsonInfo').textContent=(raw?'原本形式（UID・表示名あり）':'仮名化形式（UID・表示名を連番に置換）')+' / '+shown.length+'件。本文に個人情報が含まれる場合があります。';$('jsonPanel').hidden=false;stat('JSONを表示しました。')});
+ $('closeJson').addEventListener('click',hideJson);
+ $('rawExport').addEventListener('change',hideJson);
+ $('keyword').addEventListener('input',()=>{hideJson();draw()});
  $('selectAll').addEventListener('click',()=>{if(!api||busy)return;const allSelected=shown.length>0&&shown.every(r=>chosen.has(key(r)));for(const r of shown)allSelected?chosen.delete(key(r)):chosen.add(key(r));draw()});
  function selected(){return shown.filter(r=>chosen.has(key(r)))}
- function download(rows){if(!api||busy||!rows.length){stat('保存するログがありません。',true);return}const raw=$('rawExport').checked;if(!approve(raw?'UID・表示名を含む原本形式を端末に保存します。個人情報に注意してください。続行しますか？':'仮名化したJSONを端末に保存します。本文内の個人情報は残る場合があります。続行しますか？'))return;const blob=new Blob([JSON.stringify(exportArchive(rows,raw,clock()),null,2)],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=doc.createElement('a');a.href=url;a.download='orbital-log-'+new Date(clock()).toISOString().replace(/[:.]/g,'-')+'.json';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);stat(rows.length+'件を端末内へ保存しました。')}
+ function download(rows){if(!api||busy||!fetched||!rows.length){stat('保存するログがありません。',true);return}const raw=$('rawExport').checked;if(!approve(raw?'UID・表示名を含む原本形式を端末に保存します。個人情報に注意してください。続行しますか？':'仮名化したJSONを端末に保存します。本文内の個人情報は残る場合があります。続行しますか？'))return;const blob=new Blob([JSON.stringify(exportArchive(rows,raw,clock()),null,2)],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=doc.createElement('a');a.href=url;a.download='orbital-log-'+new Date(clock()).toISOString().replace(/[:.]/g,'-')+'.json';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);stat(rows.length+'件を端末内へ保存しました。')}
  $('download').addEventListener('click',()=>download(shown));$('downloadSelected').addEventListener('click',()=>download(selected()));
- $('purgeSelected').addEventListener('click',()=>{const rows=selected();if(!rows.length){stat('削除するログを選択してください。',true);return}if(!doubleConfirm(rows.length+'件の選択ログを完全に削除しますか？','削除したログは復元できません。本当に削除しますか？'))return;void run(async()=>{const n=await api.purge(rows);const gone=new Set(rows.map(key));all=all.filter(r=>!gone.has(key(r)));for(const k of gone)chosen.delete(k);draw();stat(n+'件を削除しました。')})});
+ $('purgeSelected').addEventListener('click',()=>{const rows=selected();if(!rows.length){stat('削除するログを選択してください。',true);return}if(!doubleConfirm(rows.length+'件の選択ログを完全に削除しますか？','削除したログは復元できません。本当に削除しますか？'))return;void run(async()=>{const n=await api.purge(rows);const gone=new Set(rows.map(key));all=all.filter(r=>!gone.has(key(r)));for(const k of gone)chosen.delete(k);hideJson();draw();stat(n+'件を削除しました。')})});
  $('purgeExpired').addEventListener('click',()=>void run(async()=>{
   const cutoff=clock()-RETENTION_MS-1;stat('全ルームの期限切れログを検索中…');const res=await scanArchive(api.fetchPage,{rooms:ROOMS.map(r=>r.id),from:0,to:cutoff});
   const rows=res.rows.filter(r=>r.at<=cutoff);if(!rows.length){stat('削除対象の期限切れログはありません。');return}
   if(!doubleConfirm('30日を超過した '+rows.length+' 件のログを削除しますか？'+(res.incomplete?'（上限到達：残りは再度実行してください）':''),'削除したログは復元できません。本当に削除しますか？')){stat('削除を中止しました。');return}
-  const n=await api.purge(rows);const gone=new Set(rows.map(key));all=all.filter(r=>!gone.has(key(r)));for(const k of gone)chosen.delete(k);draw();stat(n+'件を削除しました。'+(res.incomplete?'残りを削除するには再度実行してください。':''));
+  const n=await api.purge(rows);const gone=new Set(rows.map(key));all=all.filter(r=>!gone.has(key(r)));for(const k of gone)chosen.delete(k);hideJson();draw();stat(n+'件を削除しました。'+(res.incomplete?'残りを削除するには再度実行してください。':''));
  }));
  setBusy(false);
 }

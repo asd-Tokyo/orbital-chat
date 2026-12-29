@@ -1,5 +1,5 @@
 // Original procedural annex interiors. No historical bitmap, geometry or logo is used.
-import {getRoom} from './room-model.mjs?v=20261229r18';
+import {getRoom} from './room-model.mjs?v=20261230r19';
 const styles={
  pop:{floor:['#dbbd64','#b46d83','#77b8b8'],wall:['#e3d3aa','#cf9fb4'],ceil:['#6585b3','#a09cc6'],trim:'#fcdf9b'},
  cocoa:{floor:['#b67b6e','#a56762'],wall:['#b8a5ba','#c7b8b4'],ceil:['#8b91bc','#a0add1'],trim:'#754a49',sky:true},

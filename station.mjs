@@ -3,7 +3,8 @@ import {ROOMS,MAIN_ROOMS,ANNEX_ROOMS,isAnnex,getRoom} from './room-model.mjs?v=2
 import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261230r19';
 import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261230r19';
 import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261230r19';
-import {StationNetwork} from './network.mjs?v=20261230r19';
+import {StationNetwork} from './network.mjs?v=20261230r20';
+import {PresenceChime,createPresenceTracker} from './presence-sound.mjs?v=20261230r20';
 import {AVATARS,paintCharacter} from './avatars.mjs?v=20261230r19';
 import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261230r19';
 import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261230r19';
@@ -11,6 +12,8 @@ import {setupPopulation,populationText} from './population.mjs?v=20261230r19';
 let choiceStorage;try{choiceStorage=globalThis.sessionStorage}catch{}
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 
+const chime=new PresenceChime();
+const presenceTracker=createPresenceTracker();
 const state={room:'plaza',x:0,z:7,yaw:0,active:false,offline:false,joining:false,leaving:false,moderationReason:'',avatar:loadAvatarChoice(globalThis.location?.search||'',choiceStorage),name:'',people:{},messages:[],historySuppressed:false,blocked:new Set(),net:null,lastSend:0,keys:new Set(),touch:new Set(),lastFrame:0,lastRoster:0,doorUntil:0,chatExpanded:false,panel:null};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),roomInfo=()=>ROOMS.find(r=>r.id===state.room),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const portals=()=>roomPortals(state.room);
@@ -66,6 +69,7 @@ async function moveRoom(id,door=null){
  if(!state.active||state.joining||state.leaving||!ROOMS.some(r=>r.id===id))return;
  if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();state.net?.setPosition(state);canvas.focus();notice('中央広場に戻りました。')}return;}
  const net=state.net,wasOffline=state.offline;state.joining=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();refreshRoom();
+ presenceTracker.reset();
  const old=state.room,route=door?.route||'direct',p=id==='plaza'?returnSpawn(old,route):roomArrival(id,route,old);
  state.room=id;Object.assign(state,p);state.people={};state.messages=[];state.historySuppressed=false;drawMessages();
  try{if(!wasOffline&&!await net.move(id,p))throw Error('接続を確認してください。');if(!state.active||state.net!==net)return;musicChange();notice(roomInfo().jp+'に移動しました。')}
@@ -77,13 +81,14 @@ async function join(offline){
  if(state.joining||state.active||state.leaving)return;
  const name=safeName();
  if(!offline&&(!name||!$('consent').checked||!$('archiveConsent').checked)){text($('loginStatus'),'仮名を入力し、利用条件と会話記録への同意を確認してください。');return}
+ presenceTracker.reset();if(!offline&&$('presenceSoundEnabled').checked)chime.unlock();
  if(offline){population.start();}else setModerationNotice('');
  state.joining=true;$('join').disabled=true;$('offline').disabled=true;text($('loginStatus'),offline?'人数共有に接続中…':'接続中…');
  let net=null;
  try{
   state.name=offline?'Visitor':name||'Visitor';state.offline=offline;state.room='plaza';state.people={};state.messages=[];state.historySuppressed=false;Object.assign(state,spawn('plaza'));musicChange(true);
   const current=()=>state.net===net;
-  net=new StationNetwork({connection:connected=>{if(current())text($('connection'),connected?(offline?'PREVIEW / 人数のみ共有':'ONLINE / 匿名接続中'):'OFFLINE / 再接続待ち')},error:e=>{if(current())notice('通信：'+e.message)},people:p=>{if(current()){state.people=p;renderRoster()}},population:()=>{if(current())population.refresh()},message:(uid,m)=>{if(current())receive(uid,m)},history:(room,rows)=>{if(current())receiveHistory(room,rows)},moderation:status=>{if(current())moderationChanged(net,status)}});state.net=net;
+  net=new StationNetwork({connection:connected=>{if(current()){if(!connected)presenceTracker.reset();text($('connection'),connected?(offline?'PREVIEW / 人数のみ共有':'ONLINE / 匿名接続中'):'OFFLINE / 再接続待ち')}},error:e=>{if(current())notice('通信：'+e.message)},people:(p,meta)=>{if(current()){state.people=p;const events=presenceTracker.update(p,{room:meta?.room||state.room,self:net.uid,initial:meta?.initial});if(state.active&&!state.offline&&!state.joining&&!state.leaving&&!document.hidden&&net.connected&&$('presenceSoundEnabled').checked){chime.play(events)}renderRoster()}},population:()=>{if(current())population.refresh()},message:(uid,m)=>{if(current())receive(uid,m)},history:(room,rows)=>{if(current())receiveHistory(room,rows)},moderation:status=>{if(current())moderationChanged(net,status)}});state.net=net;
   if(!offline){
    await net.start({name:state.name,avatar:state.avatar},{consent:true});
    if(state.moderationReason)throw Error(state.moderationReason);
@@ -103,7 +108,7 @@ $('loginForm').onsubmit=e=>{e.preventDefault();return join(false)};$('offline').
 async function leave(reason='',expectedNet=state.net){
  // Detach callbacks first and clear immediately, even if remote cleanup is slow.
  if(state.leaving||state.net!==expectedNet)return;
- const net=state.net;state.leaving=true;state.active=false;state.joining=false;state.net=null;state.offline=false;state.historySuppressed=false;state.blocked.clear();state.keys.clear();state.touch.clear();state.people={};state.messages=[];state.lastSend=0;
+ presenceTracker.reset();chime.stop();const net=state.net;state.leaving=true;state.active=false;state.joining=false;state.net=null;state.offline=false;state.historySuppressed=false;state.blocked.clear();state.keys.clear();state.touch.clear();state.people={};state.messages=[];state.lastSend=0;
  $('send').disabled=true;$('message').disabled=true;$('message').value='';text($('chatStatus'),'1秒に1回まで送信できます。');drawMessages();state.room='plaza';Object.assign(state,spawn('plaza'));$('login').hidden=false;$('leave').hidden=true;$('join').disabled=true;$('offline').disabled=true;
  if(reason)setModerationNotice(reason);text($('loginStatus'),reason||'');text($('connection'),reason?'オンライン交流停止中':'接続なし');$('bgm').pause();$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');refreshRoom();
  try{if(net)await net.close().catch(()=>{})}finally{state.leaving=false;$('join').disabled=false;$('offline').disabled=false;population.start();void population.refresh();refreshRoom()}
@@ -119,10 +124,12 @@ $('chatForm').onsubmit=async e=>{
 };
 let volume=40,musicOn=true;try{const v=JSON.parse(localStorage.getItem('orbital-music')||'null');if(Number.isFinite(v?.volume))volume=clamp(Math.round(v.volume),0,100);if(typeof v?.enabled==='boolean')musicOn=v.enabled}catch{}
 $('volume').value=volume;$('musicEnabled').checked=musicOn;
+try{$('presenceSoundEnabled').checked=localStorage.getItem('orbital-presence-sound')!=='off'}catch{}
+$('presenceSoundEnabled').onchange=()=>{const enabled=$('presenceSoundEnabled').checked;try{localStorage.setItem('orbital-presence-sound',enabled?'on':'off')}catch{}if(enabled)chime.unlock();else chime.stop()};
 function setVolume(){volume=clamp(Number($('volume').value)||0,0,100);$('bgm').volume=volume/100;text($('volumeValue'),volume+'%');try{localStorage.setItem('orbital-music',JSON.stringify({enabled:musicOn,volume}))}catch{}}
 function musicChange(gesture=false){const track=roomInfo().track,a=$('bgm'),src='./bgm/invention-'+track+'.mp3';text($('trackLabel'),'J. S. Bach – Invention No. '+track+' / BWV '+(771+track));if(a.getAttribute('src')!==src)a.src=src;setVolume();if(musicOn&&(state.active||gesture))a.play().then(()=>text($('musicStatus'),'再生中')).catch(()=>text($('musicStatus'),'再生できません。BGM設定でONにし直してください。'));else{a.pause();text($('musicStatus'),'停止中')}}
 $('bgm').addEventListener('error',()=>text($('musicStatus'),'音源は利用できません。無音で続行できます。'));$('volume').oninput=setVolume;$('musicEnabled').onchange=()=>{musicOn=$('musicEnabled').checked;musicChange()};$('musicButton').onclick=()=>{$('musicPanel').hidden=!$('musicPanel').hidden;$('musicButton').setAttribute('aria-expanded',String(!$('musicPanel').hidden))};$('musicClose').onclick=()=>{$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');if(state.active)canvas.focus()};
-$('helpButton').onclick=()=>{$('helpPanel').hidden=false;state.keys.clear();state.touch.clear()};$('helpClose').onclick=()=>{$('helpPanel').hidden=true;if(state.active)canvas.focus()};document.addEventListener('keydown',e=>{if(e.code==='Escape'){$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');state.keys.clear();if(state.active)canvas.focus();return}if(e.target?.matches?.('input,textarea,select,button,[contenteditable],#roomPanel,#chatLog,#chatResize')||!state.active||!$('helpPanel').hidden||!$('musicPanel').hidden)return;if(e.code==='KeyE'&&!e.repeat){e.preventDefault();enterDoor();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();state.keys.add(e.code)}});document.addEventListener('keyup',e=>state.keys.delete(e.code));window.addEventListener('blur',()=>{state.keys.clear();state.touch.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys.clear();state.touch.clear();$('bgm').pause()}else if(state.active)musicChange()});
+$('helpButton').onclick=()=>{$('helpPanel').hidden=false;state.keys.clear();state.touch.clear()};$('helpClose').onclick=()=>{$('helpPanel').hidden=true;if(state.active)canvas.focus()};document.addEventListener('keydown',e=>{if(e.code==='Escape'){$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');state.keys.clear();if(state.active)canvas.focus();return}if(e.target?.matches?.('input,textarea,select,button,[contenteditable],#roomPanel,#chatLog,#chatResize')||!state.active||!$('helpPanel').hidden||!$('musicPanel').hidden)return;if(e.code==='KeyE'&&!e.repeat){e.preventDefault();enterDoor();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();state.keys.add(e.code)}});document.addEventListener('keyup',e=>state.keys.delete(e.code));window.addEventListener('blur',()=>{state.keys.clear();state.touch.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys.clear();state.touch.clear();$('bgm').pause();chime.stop()}else if(state.active)musicChange()});
 function enterDoor(){const d=nearDoor();if(d)moveRoom(d.target,d);else notice('ドアに近づいてください。部屋一覧からも移動できます。')}$('enterDoor').onclick=enterDoor;
 for(const [id,key] of [['turnLeft','turnLeft'],['turnRight','turnRight']])$(id).dataset.move=key;
 for(const b of document.querySelectorAll('[data-move]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);state.touch.add(b.dataset.move)};for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>state.touch.delete(b.dataset.move))}
@@ -177,6 +184,7 @@ function render(dt=.016){resize();camC=Math.cos(state.yaw);camS=Math.sin(state.y
 }
 function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);render(dt);if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'正面まで歩く → '+ROOMS.find(r=>r.id===d.target).jp+(d.route==='lower'?'（回廊経由）':d.route==='annex'?'（小部屋）':d.route==='annex-return'?'（主室へ）':'（直通）'):state.room==='plaza'?(zoneAt(state.x,state.z)==='hub'?'6方向の直通扉 / 間の階段から下層回廊へ':zoneAt(state.x,state.z)==='lower'?'窓付き下層回廊 / 6室への入口':zoneAt(state.x,state.z)==='stairs'?'階段 / 中央ハブと下層回廊を接続':'船外散策 / 回廊へ戻る'):'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
 refreshRoom();musicChange();requestAnimationFrame(loop);
+
 
 
 

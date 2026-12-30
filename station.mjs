@@ -127,9 +127,28 @@ $('volume').value=volume;$('musicEnabled').checked=musicOn;
 try{$('presenceSoundEnabled').checked=localStorage.getItem('orbital-presence-sound')!=='off'}catch{}
 $('presenceSoundEnabled').onchange=()=>{const enabled=$('presenceSoundEnabled').checked;try{localStorage.setItem('orbital-presence-sound',enabled?'on':'off')}catch{}if(enabled)chime.unlock();else chime.stop()};
 function setVolume(){volume=clamp(Number($('volume').value)||0,0,100);$('bgm').volume=volume/100;text($('volumeValue'),volume+'%');try{localStorage.setItem('orbital-music',JSON.stringify({enabled:musicOn,volume}))}catch{}}
-function musicChange(gesture=false){const track=roomInfo().track,a=$('bgm'),src='./bgm/invention-'+track+'.mp3';text($('trackLabel'),'J. S. Bach – Invention No. '+track+' / BWV '+(771+track));if(a.getAttribute('src')!==src)a.src=src;setVolume();if(musicOn&&(state.active||gesture))a.play().then(()=>text($('musicStatus'),'再生中')).catch(()=>text($('musicStatus'),'再生できません。BGM設定でONにし直してください。'));else{a.pause();text($('musicStatus'),'停止中')}}
+// The lower ring is part of plaza, not a separate room: use its physical zone.
+let musicZoneMuted=false,musicAttempt=0;
+const inSilentCorridor=()=>state.room==='plaza'&&zoneAt(state.x,state.z)==='lower';
+function musicChange(gesture=false){
+ const revision=++musicAttempt, muted=inSilentCorridor(), track=roomInfo().track,a=$('bgm'),src='./bgm/invention-'+track+'.mp3';
+ musicZoneMuted=muted;
+ text($('trackLabel'),'J. S. Bach – Invention No. '+track+' / BWV '+(771+track));
+ if(a.getAttribute('src')!==src)a.src=src;
+ setVolume();
+ if(muted){a.pause();text($('musicStatus'),'回廊内：BGM停止中');return}
+ if(musicOn&&!document.hidden&&(state.active||gesture)){
+  a.play().then(()=>{if(revision===musicAttempt&&!inSilentCorridor()&&!document.hidden)text($('musicStatus'),'再生中')}).catch(()=>{if(revision===musicAttempt&&!inSilentCorridor()&&!document.hidden)text($('musicStatus'),'再生できません。BGM設定でONにし直してください。')});
+ }else{a.pause();text($('musicStatus'),'停止中')}
+}
+function syncMusicZone(){
+ if(!state.active)return;
+ const muted=inSilentCorridor();
+ // Silence on entering the ring immediately; resume only after a pending room move completes.
+ if(muted!==musicZoneMuted&&(!state.joining||muted))musicChange();
+}
 $('bgm').addEventListener('error',()=>text($('musicStatus'),'音源は利用できません。無音で続行できます。'));$('volume').oninput=setVolume;$('musicEnabled').onchange=()=>{musicOn=$('musicEnabled').checked;musicChange()};$('musicButton').onclick=()=>{$('musicPanel').hidden=!$('musicPanel').hidden;$('musicButton').setAttribute('aria-expanded',String(!$('musicPanel').hidden))};$('musicClose').onclick=()=>{$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');if(state.active)canvas.focus()};
-$('helpButton').onclick=()=>{$('helpPanel').hidden=false;state.keys.clear();state.touch.clear()};$('helpClose').onclick=()=>{$('helpPanel').hidden=true;if(state.active)canvas.focus()};document.addEventListener('keydown',e=>{if(e.code==='Escape'){$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');state.keys.clear();if(state.active)canvas.focus();return}if(e.target?.matches?.('input,textarea,select,button,[contenteditable],#roomPanel,#chatLog,#chatResize')||!state.active||!$('helpPanel').hidden||!$('musicPanel').hidden)return;if(e.code==='KeyE'&&!e.repeat){e.preventDefault();enterDoor();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();state.keys.add(e.code)}});document.addEventListener('keyup',e=>state.keys.delete(e.code));window.addEventListener('blur',()=>{state.keys.clear();state.touch.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys.clear();state.touch.clear();$('bgm').pause();chime.stop()}else if(state.active)musicChange()});
+$('helpButton').onclick=()=>{$('helpPanel').hidden=false;state.keys.clear();state.touch.clear()};$('helpClose').onclick=()=>{$('helpPanel').hidden=true;if(state.active)canvas.focus()};document.addEventListener('keydown',e=>{if(e.code==='Escape'){$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');state.keys.clear();if(state.active)canvas.focus();return}if(e.target?.matches?.('input,textarea,select,button,[contenteditable],#roomPanel,#chatLog,#chatResize')||!state.active||!$('helpPanel').hidden||!$('musicPanel').hidden)return;if(e.code==='KeyE'&&!e.repeat){e.preventDefault();enterDoor();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();state.keys.add(e.code)}});document.addEventListener('keyup',e=>state.keys.delete(e.code));window.addEventListener('blur',()=>{state.keys.clear();state.touch.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys.clear();state.touch.clear();musicAttempt++;$('bgm').pause();chime.stop()}else if(state.active)musicChange()});
 function enterDoor(){const d=nearDoor();if(d)moveRoom(d.target,d);else notice('ドアに近づいてください。部屋一覧からも移動できます。')}$('enterDoor').onclick=enterDoor;
 for(const [id,key] of [['turnLeft','turnLeft'],['turnRight','turnRight']])$(id).dataset.move=key;
 for(const b of document.querySelectorAll('[data-move]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);state.touch.add(b.dataset.move)};for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>state.touch.delete(b.dataset.move))}
@@ -182,10 +201,5 @@ function render(dt=.016){resize();camC=Math.cos(state.yaw);camS=Math.sin(state.y
  const m=minimap,isPlaza=state.room==='plaza',sc=isPlaza?1.83:5.3,xx=x=>72+x*sc,zz=z=>72+z*sc;m.fillStyle='#0a1828';m.fillRect(0,0,144,144);m.strokeStyle='#5d8398';if(isPlaza){for(const key of PLAZA_CELLS){const [x,z]=key.split(',').map(Number);m.fillStyle=exteriorCell(x+1,z+1)?'#425951':zoneAt(x+1,z+1)==='lower'?'#375c75':zoneAt(x+1,z+1)==='stairs'?'#779b9f':groundHeight('plaza',x+1,z+1)>0?'#69777e':'#304d5d';m.fillRect(xx(x),zz(z),2*sc+.1,2*sc+.1)}}else if(isAnnex(state.room))m.strokeRect(xx(-9),zz(-9),18*sc,19*sc);else m.strokeRect(xx(-11),zz(-10),22*sc,19*sc);for(const p of portals()){m.fillStyle=ROOMS.find(r=>r.id===p.target).c;m.fillRect(xx(p.x)-3,zz(p.z)-3,6,6)}for(const [,p] of localPeople()){m.fillStyle=AVATARS[p.avatar]?.[0]||'#cde';m.beginPath();m.arc(xx(p.x),zz(p.z),2.5,0,Math.PI*2);m.fill()}
  m.save();m.translate(xx(state.x),zz(state.z));m.rotate(state.yaw);m.fillStyle='#ffee85';m.strokeStyle='#0f1828';m.lineWidth=1.5;m.beginPath();m.moveTo(0,-7);m.lineTo(5,6);m.lineTo(0,3);m.lineTo(-5,6);m.closePath();m.fill();m.stroke();m.restore();
 }
-function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);render(dt);if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'正面まで歩く → '+ROOMS.find(r=>r.id===d.target).jp+(d.route==='lower'?'（回廊経由）':d.route==='annex'?'（小部屋）':d.route==='annex-return'?'（主室へ）':'（直通）'):state.room==='plaza'?(zoneAt(state.x,state.z)==='hub'?'6方向の直通扉 / 間の階段から下層回廊へ':zoneAt(state.x,state.z)==='lower'?'窓付き下層回廊 / 6室への入口':zoneAt(state.x,state.z)==='stairs'?'階段 / 中央ハブと下層回廊を接続':'船外散策 / 回廊へ戻る'):'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);syncMusicZone();render(dt);if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'正面まで歩く → '+ROOMS.find(r=>r.id===d.target).jp+(d.route==='lower'?'（回廊経由）':d.route==='annex'?'（小部屋）':d.route==='annex-return'?'（主室へ）':'（直通）'):state.room==='plaza'?(zoneAt(state.x,state.z)==='hub'?'6方向の直通扉 / 間の階段から下層回廊へ':zoneAt(state.x,state.z)==='lower'?'窓付き下層回廊 / 6室への入口':zoneAt(state.x,state.z)==='stairs'?'階段 / 中央ハブと下層回廊を接続':'船外散策 / 回廊へ戻る'):'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
 refreshRoom();musicChange();requestAnimationFrame(loop);
-
-
-
-
-

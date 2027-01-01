@@ -108,7 +108,7 @@
       ],
       "$uid": {
         ".write": "auth != null && auth.token.firebase.sign_in_provider === 'anonymous' && auth.uid === $uid && (!newData.exists() || ((!data.exists() || newData.child('at').val() >= data.child('at').val() + 1000) && (newData.child('mode').val() === 'solo' || (newData.child('mode').val() === 'online' && root.child('membership').child(auth.uid).child('at').val() >= now - 45000)))) && (!newData.exists() || newData.child('mode').val() === 'solo' || (root.child('moderation').child('control').child('open').val() !== false && !root.child('moderation').child('blocked').child(auth.uid).exists() && root.child('consent').child(auth.uid).child('version').val() === 'r17'))",
-        ".validate": "newData.hasChildren(['mode','at']) && (newData.child('mode').val() === 'online' || !newData.child('room').exists())",
+        ".validate": "newData.hasChildren(['mode','at']) && (newData.child('mode').val() === 'online' || (!newData.child('room').exists() && !newData.child('area').exists()))",
         "mode": {
           ".validate": "newData.val() === 'online' || newData.val() === 'solo'"
         },
@@ -120,6 +120,9 @@
         },
         "room": {
           ".validate": "newData.isString() && newData.val() === root.child('membership').child(auth.uid).child('room').val()"
+        },
+        "area": {
+          ".validate": "newData.isString() && (newData.val() === 'hub' || newData.val() === 'corridor') && newData.parent().child('mode').val() === 'online' && newData.parent().child('room').val() === 'plaza'"
         }
       }
     },

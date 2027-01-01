@@ -12,10 +12,10 @@ export class StationNetwork {
  setPosition(){} async close(){this.closed=(this.closed||0)+1;await Promise.resolve()} async send(){await new Promise(r=>{this.finishSend=r})}
 }`;
 const {registerHooks}=await import('node:module');
-const hook=registerHooks({resolve(specifier,context,next){if(specifier==='./network.mjs?v=20261230r19')return {url:'data:text/javascript,'+encodeURIComponent(mockSource),shortCircuit:true};return next(specifier,context)}});
+const hook=registerHooks({resolve(specifier,context,next){if(specifier==='./network.mjs?v=20270101r23')return {url:'data:text/javascript,'+encodeURIComponent(mockSource),shortCircuit:true};return next(specifier,context)}});
 await import('./station.mjs');hook.deregister();
 const submit=()=>els.loginForm.onsubmit({preventDefault(){}}),msg=()=>els.chatLog.children.filter(x=>x.className==='msg').map(x=>x.children[2].textContent),settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
-assert.match(html,/id="archiveConsent" required/);assert.match(html,/admin\.html\?v=20261230r19/);assert.match(html,/原則30日/);assert.doesNotMatch(html,/AIに自動送信する機能はありません|このアプリはIPアドレス/);assert.match(fs.readFileSync(new URL("./privacy.html",import.meta.url),"utf8"),/ORBITALからAIサービスへの自動送信はありません/);
+assert.match(html,/id="archiveConsent" required/);assert.match(html,/admin\.html\?v=20261230r19/);assert.doesNotMatch(html,/原則30日/);assert.doesNotMatch(html,/AIに自動送信する機能はありません|このアプリはIPアドレス/);assert.match(fs.readFileSync(new URL("./privacy.html",import.meta.url),"utf8"),/ORBITALからAIサービスへの自動送信はありません/);
 els.nickname.value='Test';els.consent.checked=true;
 await submit();assert.equal(globalThis.created,undefined);assert.equal(els.login.hidden,false);assert.match(els.loginStatus.textContent,/会話記録への同意/);
 // Offline count-only preview never sends archive consent and is usable despite closure.

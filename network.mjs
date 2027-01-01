@@ -1,6 +1,6 @@
 import {isRoomId} from './room-model.mjs?v=20261230r19';
 import {FIREBASE_CONFIG} from './firebase-config.mjs?v=20261230r19';
-import {Attendance} from './population.mjs?v=20261230r19';
+import {Attendance,plazaArea} from './population.mjs?v=20270101r23';
 import {RoomHistory,messageId,within} from './room-history.mjs?v=20261230r19';
 const SDK='https://www.gstatic.com/firebasejs/10.12.5/';
 export class StationNetwork {
@@ -44,7 +44,12 @@ export class StationNetwork {
  memberPath(room=this.room){return 'rooms/'+room+'/people/'+this.uid}
  messagePath(room=this.room){return 'rooms/'+room+'/messages/'+this.uid}
  membershipPath(){return 'membership/'+this.uid}
- setPosition(pos){this.pos={x:pos.x,z:pos.z,yaw:pos.yaw};this.dirty=true}
+ setPosition(pos){
+  const previous=plazaArea(this.room,this.pos);this.pos={x:pos.x,z:pos.z,yaw:pos.yaw};this.dirty=true;
+  // 同じplaza内の移動でも匿名人数の区分が変わる時だけ通知する。
+  // 毎フレーム/視点回転時には書き込まない。既存の1秒間隔制限も維持する。
+  if(this.attendance.mode==='online'&&this.connected&&this.registered&&previous!==plazaArea(this.room,this.pos))this.attendance.renew().then(()=>this.cb.population?.()).catch(()=>{});
+ }
  async writePresence(room){const previous=this.positionWrite;const work=(async()=>{if(previous)await previous.catch(()=>{});if(!this.connected||!this.canOnline()||this.room!==room)throw Error('位置同期を中断しました。');const wait=180-(Date.now()-this.lastPresence);if(wait>0)await new Promise(r=>setTimeout(r,wait));if(!this.connected||!this.canOnline()||this.room!==room)throw Error('位置同期を中断しました。');const payload={...this.profile,...this.pos,at:this.stamp()};await this.dbm.set(this.ref(this.memberPath(room)),payload);this.lastPresence=Date.now()})();this.positionWrite=work;try{await work}finally{if(this.positionWrite===work)this.positionWrite=null}}
  async publish(){if(!this.connected||!this.registered||!this.room||this.busy||this.positionWrite||!this.pos||!this.canOnline())return;const room=this.room;this.dirty=false;try{await this.writePresence(room)}catch(e){this.dirty=true;throw e}}
  async renew(){if(!this.connected||!this.room||this.busy||!this.canOnline())return;if(!this.registered){await this.reconnect();return}this.busy=true;const room=this.room;try{await this.dbm.set(this.ref(this.membershipPath()),{room,at:this.stamp()});await this.writePresence(room);}finally{this.busy=false}}

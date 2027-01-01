@@ -3,12 +3,12 @@ import {ROOMS,MAIN_ROOMS,ANNEX_ROOMS,isAnnex,getRoom} from './room-model.mjs?v=2
 import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261230r19';
 import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261230r19';
 import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261230r19';
-import {StationNetwork} from './network.mjs?v=20261230r20';
+import {StationNetwork} from './network.mjs?v=20270101r23';
 import {PresenceChime,createPresenceTracker} from './presence-sound.mjs?v=20270101r22';
 import {AVATARS,paintCharacter} from './avatars.mjs?v=20261230r19';
 import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261230r19';
-import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261230r19';
-import {setupPopulation,populationText} from './population.mjs?v=20261230r19';
+import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20270101r23';
+import {setupPopulation,populationText,plazaArea} from './population.mjs?v=20270101r23';
 let choiceStorage;try{choiceStorage=globalThis.sessionStorage}catch{}
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),minimap=$('map').getContext('2d');
 
@@ -25,15 +25,27 @@ const population=setupPopulation((counts,status)=>{const label=status==='loading
 const sprites=AVATARS.map((_,i)=>{const c=document.createElement('canvas');c.width=64;c.height=80;paintCharacter(c.getContext('2d'),i);return c});
 const avatarViews=createAvatarViewCache(()=>document.createElement('canvas'),sprites);
 for(let i=0;i<AVATARS.length;i++){const b=document.createElement('button');b.type='button';b.className='avatarOption';b.title=AVATARS[i][2];b.setAttribute('aria-label','アバター '+AVATARS[i][2]);b.setAttribute('aria-pressed',String(i===state.avatar));const preview=document.createElement('img');preview.src=sprites[i].toDataURL();preview.alt='';b.appendChild(preview);b.onclick=()=>{state.avatar=i;updateAvatarChoice();for(const [k,node] of [...$('avatarPicker').children].entries())node.setAttribute('aria-pressed',String(k===i));};$('avatarPicker').appendChild(b)}
-function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20261230r19&avatar='+state.avatar}
+function updateAvatarChoice(){saveAvatarChoice(state.avatar,choiceStorage);text($('avatarSelected'),AVATARS[state.avatar][2]);$('galleryLink').href='./gallery.html?v=20270101r23&avatar='+state.avatar}
 updateAvatarChoice();
 try{const url=new URL(location.href);if(url.searchParams.has('avatar')&&saveAvatarChoice(state.avatar,choiceStorage)){url.searchParams.delete('avatar');history.replaceState(null,'',url)}}catch{}
 const roomButtons=[],roomCountLabels=new Map(),annexDetails=document.createElement('details'),annexGrid=document.createElement('div');annexDetails.className='annexDetails';annexGrid.className='annexOptions';const summary=document.createElement('summary');text(summary,'各ポッドの小部屋（12室）');annexDetails.append(summary,annexGrid);
-function addRoom(r,host){const b=document.createElement('button');b.type='button';b.dataset.room=r.id;text(b,r.jp);const s=document.createElement('span');s.className='roomEnglish';const name=document.createElement('span');name.className='roomEnglishName';text(name,r.name);const count=document.createElement('b');count.className='roomPopulation';text(count,'(—)');s.append(name,count);roomCountLabels.set(r.id,count);b.append(s);b.onclick=()=>moveRoom(r.id);host.append(b);roomButtons.push(b)}
-for(const r of MAIN_ROOMS)addRoom(r,$('roomList'));for(const r of ANNEX_ROOMS)addRoom(r,annexGrid);$('roomList').append(annexDetails);
-function renderRoomCounts(counts,status){for(const [id,el] of roomCountLabels){const value=counts?.rooms?.[id];text(el,Number.isInteger(value)?'('+value+')':'(—)');el.classList.toggle('occupied',value>0);}const annexTotal=counts?ANNEX_ROOMS.reduce((s,r)=>s+(counts.rooms?.[r.id]||0),0):null;text(summary,'各ポッドの小部屋（12室'+(annexTotal===null?'':'・計'+annexTotal+'人')+'）');text($('roomCountNote'),status==='paused'?'通信なし：人数を確認できません':counts?.unknown?'部屋不明 '+counts.unknown+'人（旧版）':counts?'部屋人数はオンラインのみ・10秒更新':'部屋人数を確認中／取得不可');}
+function appendCount(node,r,key){const line=document.createElement('span');line.className='roomEnglish';const name=document.createElement('span');name.className='roomEnglishName';text(name,r.name);const count=document.createElement('b');count.className='roomPopulation';text(count,'(—)');line.append(name,count);roomCountLabels.set(key,count);node.append(line);}
+function addRoom(r,host,key=r.id){const b=document.createElement('button');b.type='button';b.dataset.room=r.id;text(b,r.jp);appendCount(b,r,key);b.onclick=()=>moveRoom(r.id);host.append(b);roomButtons.push(b);return b;}
+// 中央広場の既存ワイド枠を同じ幅の2枠にする。回廊は表示専用とし、従来の歩行・扉で移動。
+const centralDirectory=document.createElement('div');centralDirectory.className='centralDirectory';
+const hubButton=addRoom({...MAIN_ROOMS[0],jp:'中央ハブ'},centralDirectory,'central:hub');
+const corridorTile=document.createElement('div');corridorTile.className='corridorTile';text(corridorTile,'宇宙回廊');corridorTile.title='階段・下層回廊・船外散策のオンライン人数';appendCount(corridorTile,{name:'ORBITAL CORRIDOR'},'central:corridor');centralDirectory.append(corridorTile);$('roomList').append(centralDirectory);
+for(const r of MAIN_ROOMS.slice(1))addRoom(r,$('roomList'));for(const r of ANNEX_ROOMS)addRoom(r,annexGrid);$('roomList').append(annexDetails);
+function renderRoomCounts(counts,status){for(const [id,el] of roomCountLabels){const value=id.startsWith('central:')?counts?.central?.[id.slice(8)]:counts?.rooms?.[id];text(el,Number.isInteger(value)?'('+value+')':'(—)');el.classList.toggle('occupied',value>0);}const annexTotal=counts?ANNEX_ROOMS.reduce((s,r)=>s+(counts.rooms?.[r.id]||0),0):null;text(summary,'各ポッドの小部屋（12室'+(annexTotal===null?'':'・計'+annexTotal+'人')+'）');const legacy=[];if(counts?.central?.unknown)legacy.push('中央区画の内訳不明 '+counts.central.unknown+'人（旧版）');if(counts?.unknown)legacy.push('部屋不明 '+counts.unknown+'人（旧版）');text($('roomCountNote'),status==='paused'?'通信なし：人数を確認できません':counts?['オンラインのみ・10秒更新',...legacy].join(' ／ '):'部屋人数を確認中／取得不可');}
 population.start();
-function refreshRoom(){text($('location'),roomInfo().name);text($('rosterHeading'),'IN THIS ROOM');if(isAnnex(state.room))annexDetails.open=true;for(const b of roomButtons){b.classList.toggle('active',b.dataset.room===state.room);b.disabled=!state.active||state.joining||(b.dataset.room===state.room&&state.room!=='plaza')}renderRoster()}
+let shownArea=null;
+function syncAreaDirectory(force=false){
+ const area=plazaArea(state.room,state),current=state.active?area:null;
+ if(!force&&shownArea===current)return;shownArea=current;
+ hubButton.classList.toggle('active',current==='hub');corridorTile.classList.toggle('active',current==='corridor');
+ text($('location'),current==='corridor'?'ORBITAL CORRIDOR':roomInfo().name);
+}
+function refreshRoom(){text($('rosterHeading'),'IN THIS ROOM');if(isAnnex(state.room))annexDetails.open=true;for(const b of roomButtons){b.classList.toggle('active',b.dataset.room===state.room);b.disabled=!state.active||state.joining||(b.dataset.room===state.room&&state.room!=='plaza')}syncAreaDirectory(true);renderRoster()}
 
 function renderRoster(){const people=localPeople(),host=$('roster');host.replaceChildren();const add=(name,avatar,d,id)=>{const row=document.createElement('div');row.className='person';const dot=document.createElement('span');dot.className='dot';dot.style.color=AVATARS[avatar]?.[0]||AVATARS[0][0];dot.style.background=dot.style.color;const label=document.createElement('span');text(label,name);const extra=document.createElement('small');text(extra,d);row.append(dot,label,extra);if(id){const mute=document.createElement('button');mute.type='button';mute.className='mute';mute.textContent=state.blocked.has(id)?'解除':'非表示';mute.title='この参加者のチャットを自分だけ非表示';mute.onclick=()=>{if(state.blocked.has(id))state.blocked.delete(id);else state.blocked.add(id);state.messages=state.messages.filter(m=>!state.blocked.has(m.uid));drawMessages();renderRoster()};row.append(mute)}host.append(row)};if(state.active)add(state.name,state.avatar,'自分');for(const [id,p] of people)add(p.name,p.avatar,distance(p,state).toFixed(1)+'m',id);text($('rosterCount'),(people.length+(state.active?1:0))+'人')}
 function drawMessages(){const log=$('chatLog'),oldTop=Number(log.scrollTop)||0,atBottom=!Number.isFinite(log.scrollHeight)||log.scrollHeight-oldTop-(Number(log.clientHeight)||0)<32;log.replaceChildren();for(const m of state.messages){if($('range').value==='near'&&!m.near)continue;const node=document.createElement('div');node.className='msg';const n=document.createElement('strong'),time=document.createElement('time'),body=document.createElement('p');text(n,m.name);text(time,new Date(m.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+(m.historical?' / 入室前':''));text(body,m.text);node.append(n,time,body);log.append(node)}if(!log.children.length){const p=document.createElement('p');p.className='muted';text(p,state.offline?'下見中はチャットを表示しません。':'直近10分の会話（最大20件）と新しい発言が表示されます。');log.append(p)}log.scrollTop=atBottom?log.scrollHeight:oldTop}
@@ -76,7 +88,7 @@ function moderationChanged(net,status){
 }
 async function moveRoom(id,door=null){
  if(!state.active||state.joining||state.leaving||!ROOMS.some(r=>r.id===id))return;
- if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();state.net?.setPosition(state);canvas.focus();notice('中央広場に戻りました。')}return;}
+ if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();state.net?.setPosition(state);syncAreaDirectory(true);canvas.focus();notice('中央広場に戻りました。')}return;}
  const net=state.net,wasOffline=state.offline;state.joining=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();refreshRoom();
  presenceTracker.reset();chime.stopChat();
  const old=state.room,route=door?.route||'direct',p=id==='plaza'?returnSpawn(old,route):roomArrival(id,route,old);
@@ -212,5 +224,5 @@ function render(dt=.016){resize();camC=Math.cos(state.yaw);camS=Math.sin(state.y
  const m=minimap,isPlaza=state.room==='plaza',sc=isPlaza?1.83:5.3,xx=x=>72+x*sc,zz=z=>72+z*sc;m.fillStyle='#0a1828';m.fillRect(0,0,144,144);m.strokeStyle='#5d8398';if(isPlaza){for(const key of PLAZA_CELLS){const [x,z]=key.split(',').map(Number);m.fillStyle=exteriorCell(x+1,z+1)?'#425951':zoneAt(x+1,z+1)==='lower'?'#375c75':zoneAt(x+1,z+1)==='stairs'?'#779b9f':groundHeight('plaza',x+1,z+1)>0?'#69777e':'#304d5d';m.fillRect(xx(x),zz(z),2*sc+.1,2*sc+.1)}}else if(isAnnex(state.room))m.strokeRect(xx(-9),zz(-9),18*sc,19*sc);else m.strokeRect(xx(-11),zz(-10),22*sc,19*sc);for(const p of portals()){m.fillStyle=ROOMS.find(r=>r.id===p.target).c;m.fillRect(xx(p.x)-3,zz(p.z)-3,6,6)}for(const [,p] of localPeople()){m.fillStyle=AVATARS[p.avatar]?.[0]||'#cde';m.beginPath();m.arc(xx(p.x),zz(p.z),2.5,0,Math.PI*2);m.fill()}
  m.save();m.translate(xx(state.x),zz(state.z));m.rotate(state.yaw);m.fillStyle='#ffee85';m.strokeStyle='#0f1828';m.lineWidth=1.5;m.beginPath();m.moveTo(0,-7);m.lineTo(5,6);m.lineTo(0,3);m.lineTo(-5,6);m.closePath();m.fill();m.stroke();m.restore();
 }
-function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);syncMusicZone();render(dt);if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'正面まで歩く → '+ROOMS.find(r=>r.id===d.target).jp+(d.route==='lower'?'（回廊経由）':d.route==='annex'?'（小部屋）':d.route==='annex-return'?'（主室へ）':'（直通）'):state.room==='plaza'?(zoneAt(state.x,state.z)==='hub'?'6方向の直通扉 / 間の階段から下層回廊へ':zoneAt(state.x,state.z)==='lower'?'窓付き下層回廊 / 6室への入口':zoneAt(state.x,state.z)==='stairs'?'階段 / 中央ハブと下層回廊を接続':'船外散策 / 回廊へ戻る'):'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,Math.max(0,(t-state.lastFrame)/1000));state.lastFrame=t;update(dt);syncAreaDirectory();syncMusicZone();render(dt);if(t-state.lastRoster>700){state.lastRoster=t;renderRoster();const d=nearDoor();text($('doorHint'),d?'正面まで歩く → '+ROOMS.find(r=>r.id===d.target).jp+(d.route==='lower'?'（回廊経由）':d.route==='annex'?'（小部屋）':d.route==='annex-return'?'（主室へ）':'（直通）'):state.room==='plaza'?(zoneAt(state.x,state.z)==='hub'?'6方向の直通扉 / 間の階段から下層回廊へ':zoneAt(state.x,state.z)==='lower'?'窓付き下層回廊 / 6室への入口':zoneAt(state.x,state.z)==='stairs'?'階段 / 中央ハブと下層回廊を接続':'船外散策 / 回廊へ戻る'):'WASD / 矢印：移動 ・ドラッグ：視点');$('enterDoor').disabled=!d}requestAnimationFrame(loop)}
 refreshRoom();musicChange();requestAnimationFrame(loop);

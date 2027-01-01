@@ -12,7 +12,7 @@ export class StationNetwork {
  setPosition(){} async close(){} async send(){}
 }`;
 const {registerHooks}=await import('node:module');
-const hook=registerHooks({resolve(specifier,context,next){if(specifier==='./network.mjs?v=20261230r19')return {url:'data:text/javascript,'+encodeURIComponent(mockSource),shortCircuit:true};return next(specifier,context)}});
+const hook=registerHooks({resolve(specifier,context,next){if(specifier==='./network.mjs?v=20270101r23')return {url:'data:text/javascript,'+encodeURIComponent(mockSource),shortCircuit:true};return next(specifier,context)}});
 await import('./station.mjs');
 hook.deregister();
 els.nickname.value='Test';els.consent.checked=true;els.archiveConsent.checked=true;

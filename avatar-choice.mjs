@@ -29,7 +29,7 @@ export function entryRoute(search='',storage){
  let previous=null,ready=false;try{previous=avatarId(storage?.getItem(CHOICE_KEY));ready=storage?.getItem(ENTRY_KEY)==='1'||storage?.getItem(PREVIOUS_ENTRY_KEY)==='1'}catch{}
  if(ready&&previous!==null)return {ready:true,id:previous};
  const id=requested??previous;
- return {ready:false,href:'./gallery.html?v=20261230r19'+(id===null?'':'&avatar='+id)}
+ return {ready:false,href:'./gallery.html?v=20270101r23'+(id===null?'':'&avatar='+id)}
 }
 
 

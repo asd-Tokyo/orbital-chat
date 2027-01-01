@@ -4,7 +4,7 @@ import {annexGeometry,annexBackdrop} from './annex-world.mjs?v=20261230r19';
 import {crossedDoor,TRANSITION_COOLDOWN} from './door-transition.mjs?v=20261230r19';
 import {PLAZA_CELLS,roomPortals,canWalk,zoneAt,roomArrival,groundHeight,cafeSeason,themedGeometry,moveWalk,returnSpawn,lineClear,plazaGeometry,exteriorCell} from './station-world.mjs?v=20261230r19';
 import {StationNetwork} from './network.mjs?v=20261230r20';
-import {PresenceChime,createPresenceTracker} from './presence-sound.mjs?v=20261230r20';
+import {PresenceChime,createPresenceTracker} from './presence-sound.mjs?v=20270101r22';
 import {AVATARS,paintCharacter} from './avatars.mjs?v=20261230r19';
 import {avatarViewIndex,createAvatarViewCache} from './avatar-directions.mjs?v=20261230r19';
 import {loadAvatarChoice,saveAvatarChoice} from './avatar-choice.mjs?v=20261230r19';
@@ -44,7 +44,16 @@ function addMessage(uid,m,historical=false){
  state.messages.push({uid,name:m.name.slice(0,24),text:value,at:m.at,near,historical});
  return true;
 }
-function receive(uid,m){if((!state.active&&!state.joining)||state.offline||state.net?.room!==state.room)return;if(addMessage(uid,m)){state.messages.sort((a,b)=>a.at-b.at);if(state.messages.length>60)state.messages.splice(0,state.messages.length-60);drawMessages()}}
+function receive(uid,m){
+ if((!state.active&&!state.joining)||state.offline||state.net?.room!==state.room)return;
+ if(!addMessage(uid,m))return; // blocked/duplicate messages never chime
+ const live=state.messages.at(-1),visible=$('range').value!=='near'||live.near;
+ state.messages.sort((a,b)=>a.at-b.at);if(state.messages.length>60)state.messages.splice(0,state.messages.length-60);drawMessages();
+ // Only a newly received, visible live message (including the confirmed local echo).
+ // Historical loads, hidden tabs, room changes and old reconnection messages are silent.
+ const age=(state.net?.now()||Date.now())-live.at;
+ if(state.active&&!state.joining&&!state.leaving&&!document.hidden&&state.net?.connected&&visible&&age>=-5000&&age<=5000&&$('chatSoundEnabled').checked)chime.playChat();
+}
 function receiveHistory(room,rows){
  if(state.historySuppressed||room!==state.room||state.offline||(!state.active&&!state.joining)||state.net?.room!==room||!Array.isArray(rows))return;
  const now=state.net?.now()||Date.now(),recent=rows.filter(m=>m&&typeof m.uid==='string'&&Number.isFinite(m.at)&&m.at>=now-600000&&m.at<=now+5000).sort((a,b)=>a.at-b.at).slice(-20);
@@ -69,7 +78,7 @@ async function moveRoom(id,door=null){
  if(!state.active||state.joining||state.leaving||!ROOMS.some(r=>r.id===id))return;
  if(id===state.room){if(id==='plaza'){Object.assign(state,spawn(id));state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();state.net?.setPosition(state);canvas.focus();notice('中央広場に戻りました。')}return;}
  const net=state.net,wasOffline=state.offline;state.joining=true;state.doorUntil=state.lastFrame+TRANSITION_COOLDOWN;state.keys.clear();state.touch.clear();refreshRoom();
- presenceTracker.reset();
+ presenceTracker.reset();chime.stopChat();
  const old=state.room,route=door?.route||'direct',p=id==='plaza'?returnSpawn(old,route):roomArrival(id,route,old);
  state.room=id;Object.assign(state,p);state.people={};state.messages=[];state.historySuppressed=false;drawMessages();
  try{if(!wasOffline&&!await net.move(id,p))throw Error('接続を確認してください。');if(!state.active||state.net!==net)return;musicChange();notice(roomInfo().jp+'に移動しました。')}
@@ -81,7 +90,7 @@ async function join(offline){
  if(state.joining||state.active||state.leaving)return;
  const name=safeName();
  if(!offline&&(!name||!$('consent').checked||!$('archiveConsent').checked)){text($('loginStatus'),'仮名を入力し、利用条件と会話記録への同意を確認してください。');return}
- presenceTracker.reset();if(!offline&&$('presenceSoundEnabled').checked)chime.unlock();
+ presenceTracker.reset();if(!offline&&($('presenceSoundEnabled').checked||$('chatSoundEnabled').checked))chime.unlock();
  if(offline){population.start();}else setModerationNotice('');
  state.joining=true;$('join').disabled=true;$('offline').disabled=true;text($('loginStatus'),offline?'人数共有に接続中…':'接続中…');
  let net=null;
@@ -108,7 +117,7 @@ $('loginForm').onsubmit=e=>{e.preventDefault();return join(false)};$('offline').
 async function leave(reason='',expectedNet=state.net){
  // Detach callbacks first and clear immediately, even if remote cleanup is slow.
  if(state.leaving||state.net!==expectedNet)return;
- presenceTracker.reset();chime.stop();const net=state.net;state.leaving=true;state.active=false;state.joining=false;state.net=null;state.offline=false;state.historySuppressed=false;state.blocked.clear();state.keys.clear();state.touch.clear();state.people={};state.messages=[];state.lastSend=0;
+ presenceTracker.reset();chime.stop();chime.stopChat();const net=state.net;state.leaving=true;state.active=false;state.joining=false;state.net=null;state.offline=false;state.historySuppressed=false;state.blocked.clear();state.keys.clear();state.touch.clear();state.people={};state.messages=[];state.lastSend=0;
  $('send').disabled=true;$('message').disabled=true;$('message').value='';text($('chatStatus'),'1秒に1回まで送信できます。');drawMessages();state.room='plaza';Object.assign(state,spawn('plaza'));$('login').hidden=false;$('leave').hidden=true;$('join').disabled=true;$('offline').disabled=true;
  if(reason)setModerationNotice(reason);text($('loginStatus'),reason||'');text($('connection'),reason?'オンライン交流停止中':'接続なし');$('bgm').pause();$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');refreshRoom();
  try{if(net)await net.close().catch(()=>{})}finally{state.leaving=false;$('join').disabled=false;$('offline').disabled=false;population.start();void population.refresh();refreshRoom()}
@@ -126,6 +135,8 @@ let volume=40,musicOn=true;try{const v=JSON.parse(localStorage.getItem('orbital-
 $('volume').value=volume;$('musicEnabled').checked=musicOn;
 try{$('presenceSoundEnabled').checked=localStorage.getItem('orbital-presence-sound')!=='off'}catch{}
 $('presenceSoundEnabled').onchange=()=>{const enabled=$('presenceSoundEnabled').checked;try{localStorage.setItem('orbital-presence-sound',enabled?'on':'off')}catch{}if(enabled)chime.unlock();else chime.stop()};
+try{$('chatSoundEnabled').checked=localStorage.getItem('orbital-chat-sound')!=='off'}catch{}
+$('chatSoundEnabled').onchange=()=>{const enabled=$('chatSoundEnabled').checked;try{localStorage.setItem('orbital-chat-sound',enabled?'on':'off')}catch{}if(enabled)chime.unlock();else chime.stopChat()};
 function setVolume(){volume=clamp(Number($('volume').value)||0,0,100);$('bgm').volume=volume/100;text($('volumeValue'),volume+'%');try{localStorage.setItem('orbital-music',JSON.stringify({enabled:musicOn,volume}))}catch{}}
 // The lower ring is part of plaza, not a separate room: use its physical zone.
 let musicZoneMuted=false,musicAttempt=0;
@@ -148,7 +159,7 @@ function syncMusicZone(){
  if(muted!==musicZoneMuted&&(!state.joining||muted))musicChange();
 }
 $('bgm').addEventListener('error',()=>text($('musicStatus'),'音源は利用できません。無音で続行できます。'));$('volume').oninput=setVolume;$('musicEnabled').onchange=()=>{musicOn=$('musicEnabled').checked;musicChange()};$('musicButton').onclick=()=>{$('musicPanel').hidden=!$('musicPanel').hidden;$('musicButton').setAttribute('aria-expanded',String(!$('musicPanel').hidden))};$('musicClose').onclick=()=>{$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');if(state.active)canvas.focus()};
-$('helpButton').onclick=()=>{$('helpPanel').hidden=false;state.keys.clear();state.touch.clear()};$('helpClose').onclick=()=>{$('helpPanel').hidden=true;if(state.active)canvas.focus()};document.addEventListener('keydown',e=>{if(e.code==='Escape'){$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');state.keys.clear();if(state.active)canvas.focus();return}if(e.target?.matches?.('input,textarea,select,button,[contenteditable],#roomPanel,#chatLog,#chatResize')||!state.active||!$('helpPanel').hidden||!$('musicPanel').hidden)return;if(e.code==='KeyE'&&!e.repeat){e.preventDefault();enterDoor();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();state.keys.add(e.code)}});document.addEventListener('keyup',e=>state.keys.delete(e.code));window.addEventListener('blur',()=>{state.keys.clear();state.touch.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys.clear();state.touch.clear();musicAttempt++;$('bgm').pause();chime.stop()}else if(state.active)musicChange()});
+$('helpButton').onclick=()=>{$('helpPanel').hidden=false;state.keys.clear();state.touch.clear()};$('helpClose').onclick=()=>{$('helpPanel').hidden=true;if(state.active)canvas.focus()};document.addEventListener('keydown',e=>{if(e.code==='Escape'){$('helpPanel').hidden=true;$('musicPanel').hidden=true;$('musicButton').setAttribute('aria-expanded','false');state.keys.clear();if(state.active)canvas.focus();return}if(e.target?.matches?.('input,textarea,select,button,[contenteditable],#roomPanel,#chatLog,#chatResize')||!state.active||!$('helpPanel').hidden||!$('musicPanel').hidden)return;if(e.code==='KeyE'&&!e.repeat){e.preventDefault();enterDoor();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();state.keys.add(e.code)}});document.addEventListener('keyup',e=>state.keys.delete(e.code));window.addEventListener('blur',()=>{state.keys.clear();state.touch.clear()});document.addEventListener('visibilitychange',()=>{if(document.hidden){state.keys.clear();state.touch.clear();musicAttempt++;$('bgm').pause();chime.stop();chime.stopChat()}else if(state.active)musicChange()});
 function enterDoor(){const d=nearDoor();if(d)moveRoom(d.target,d);else notice('ドアに近づいてください。部屋一覧からも移動できます。')}$('enterDoor').onclick=enterDoor;
 for(const [id,key] of [['turnLeft','turnLeft'],['turnRight','turnRight']])$(id).dataset.move=key;
 for(const b of document.querySelectorAll('[data-move]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);state.touch.add(b.dataset.move)};for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>state.touch.delete(b.dataset.move))}

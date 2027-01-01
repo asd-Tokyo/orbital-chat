@@ -1,5 +1,5 @@
-import {entryRoute} from './avatar-choice.mjs?v=20270101r23';
+import {entryRoute} from './avatar-choice.mjs?v=20270102r24';
 let storage;try{storage=globalThis.sessionStorage}catch{}
 const route=entryRoute(globalThis.location?.search||'',storage);
-if(route.ready){await import('./station.mjs?v=20270101r23')}
+if(route.ready){await import('./station.mjs?v=20270102r24')}
 else{globalThis.location.replace(route.href)}

@@ -68,3 +68,8 @@
 .corridorTile .roomEnglish{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;font:10px monospace;color:#8fa8c0}.corridorTile .roomEnglishName{min-width:0}
 .corridorTile.active{border-color:var(--accent);color:var(--accent);background:#173e48}
 @media(pointer:coarse),(max-width:800px){.corridorTile{font-size:10px;padding:4px}.corridorTile .roomEnglish{font-size:9px;gap:2px}.corridorTile .roomEnglishName{display:none}}
+
+/* 視点切替は画面左上に小さく配置し、スマホでも押せるようにする。 */
+#viewModeButton{position:absolute;top:12px;left:12px;padding:6px 9px;font-size:12px;white-space:nowrap;background:#173b4edb;z-index:1;touch-action:manipulation}
+#view[data-camera-mode="rear"]+.reticle,#view[data-camera-mode="front"]+.reticle{display:none}
+@media(pointer:coarse),(max-width:800px){#viewModeButton{top:6px;left:6px;min-height:34px;font-size:11px}}
